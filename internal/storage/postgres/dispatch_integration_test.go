@@ -34,10 +34,7 @@ func TestPostgresGovernedDispatch(t *testing.T) {
 	}
 	appDB := openIntegrationDB(t, ctx, appDSN)
 	t.Cleanup(func() { appDB.Close() })
-	store, err := New(appDB)
-	if err != nil {
-		t.Fatal(err)
-	}
+	store := creationIntegrationStore(t, ctx, adminDB, appDB, appDSN)
 	organizationID, err := randomID("dispatch-")
 	if err != nil {
 		t.Fatal(err)
@@ -131,10 +128,7 @@ func TestPostgresScheduledDiscoveryLifecycle(t *testing.T) {
 	}
 	appDB := openIntegrationDB(t, ctx, appDSN)
 	t.Cleanup(func() { appDB.Close() })
-	store, err := New(appDB)
-	if err != nil {
-		t.Fatal(err)
-	}
+	store := creationIntegrationStore(t, ctx, adminDB, appDB, appDSN)
 	organizationID, err := randomID("lifecycle-")
 	if err != nil {
 		t.Fatal(err)
@@ -287,10 +281,7 @@ func TestPostgresAuthenticatedCollectorLifecycle(t *testing.T) {
 	}
 	appDB := openIntegrationDB(t, ctx, appDSN)
 	t.Cleanup(func() { appDB.Close() })
-	store, err := New(appDB)
-	if err != nil {
-		t.Fatal(err)
-	}
+	store := creationIntegrationStore(t, ctx, adminDB, appDB, appDSN)
 	organizationID, err := randomID("collector-")
 	if err != nil {
 		t.Fatal(err)

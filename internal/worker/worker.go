@@ -348,9 +348,11 @@ func (runner *Runner) executeGrant(ctx context.Context, grant LeaseGrant) (RunRe
 	if publishErr != nil {
 		return RunResult{}, publishErr
 	}
-	if err := session.stop(); err != nil && !errors.Is(err, context.Canceled) {
-		return RunResult{}, err
-	}
+	// publish has already validated the receiver's positive receipt and removed
+	// the exact outbox item. Closing the accepted lease can race a final heartbeat;
+	// its late error cannot undo acknowledged completion. Before this point all
+	// heartbeat/publish/receipt/outbox failures still fail closed or retain retry.
+	_ = session.stop()
 	return result, nil
 }
 

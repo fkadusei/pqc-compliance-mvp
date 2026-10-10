@@ -36,7 +36,7 @@ func TestAuthenticatedLeasedPolicyRead(t *testing.T) {
 	}
 	db := openAPIIntegrationDB(t, ctx, pDSN)
 	t.Cleanup(func() { db.Close() })
-	store, _ := postgres.New(db)
+	store := creationAPIStore(t, ctx, admin, db, pDSN)
 	org := fmt.Sprintf("policy-read-%d", time.Now().UnixNano())
 	t.Cleanup(func() { cleanupAPIOrganization(t, admin, org) })
 	now := time.Now().UTC().Truncate(time.Millisecond)

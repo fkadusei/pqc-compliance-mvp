@@ -1,22 +1,48 @@
 # Current project status
 
-**Current C12B2B2A accepted-hybrid checkpoint:** ADR 0282 adds a dormant
+**Current C12B2B2B1 creation-role checkpoint:** ADR 0283 / migration 092
+removes shared-app table and column INSERT on jobs/results/receipts. Current
+job creation/dispatch uses a distinct issuer pool; signed acceptance uses a
+distinct receiver pool without splitting atomic persistence. Constructor and
+each transaction recheck restricted principal, role, endpoint, expiry and grants.
+App SET ROLE, raw INSERT, cross-purpose and wrong-source attempts are denied;
+normal local dispatch/acceptance/replay/dashboard workflows pass. The API now
+requires two additional operator-owned database sources; no app/admin fallback.
+Local tests create/remove five-minute loopback-only identities internally.
+ADR 0284 also corrects a completion race: after validated acknowledgment and
+outbox cleanup, a late heartbeat cannot overwrite success. Earlier failure,
+invalid receipt and retained-retry paths stay closed. Both DB pools remain
+co-resident in the API process, not process isolation.
+This is current-path local hardening, not production qualification or action
+authority. Trusted creator credentials, indirect app-controlled metadata, old
+rows and current human/policy selection remain open. C12B2B2B2 must bind those
+before action scope; the parent C12B2B2B stays open. No 1.7/1.3, RED discount
+or remediation enablement. A frozen continuing non-author static decision
+approves PR #256 code head `ad365cf2…` against `20106c5…` with conditions
+and no required code correction. ADR 0283 records AC1–AC6 and exact-source
+wording annotations; ADR 0284 qualifies the channel/timer test. No reviewer-
+executed tests or second human reviewer are claimed. Required final-head CI
+and merge remain separate gates; the restricted decision stays outside Git.
+[Current Architecture V149](CURRENT_ARCHITECTURE_V149.html) preserves V148.
+
+**Previous C12B2B2A accepted-hybrid checkpoint:** ADR 0282 adds a dormant
 read-only reader and pure integrity check over existing accepted hybrid
 results. Both signatures, canonical receipt digests, stored projections,
 job/lease/policy bindings and historical chronology are revalidated.
 The reader gets time from PostgreSQL and returns only nil or a fixed error.
-It has no product caller or action output. Direct job/result/receipt INSERT,
-creator/current-actor authentication and selected-policy authority are NOT
-closed; a consistent forged creator still passes integrity checking.
+It has no product caller or action output. At that checkpoint direct app INSERT
+was still permitted; migration 092 now removes it. Creator/current-human/selected
+policy authority remains unproved; a consistent forged creator still passes integrity.
 **C12B2B2 remains open.** C12B2B2B must guard creation before action scope.
 A frozen continuing non-author static decision approves exact PR #255 code
 head `d4db2299…` against `c9014437…`, with no required corrections.
 No reviewer-executed tests or second human reviewer are claimed. ADR 0282
 records all seven activation conditions and pinned-code evidence annotations;
-the restricted decision stays outside Git. Final required CI remains a
-separate merge gate; no 1.7/1.3,
+the restricted decision stays outside Git. Final CI run `38019217995` passed
+on `c4ad4e01…`; #255 merged as `20106c5aba94fef33317282057e0830f8402ddfc`
+without overrides. Fuzz skipped, not passed; no 1.7/1.3,
 RED discount, suppression override, remediation or production qualification.
-[Current Architecture V148](CURRENT_ARCHITECTURE_V148.html) is the new
+[Historical Architecture V148](CURRENT_ARCHITECTURE_V148.html) is the preserved
 checkpoint snapshot; V147 and earlier numbered diagrams are preserved.
 Keep `PQC-052C9H` queued until the independently reviewed restic gaps are ranked.
 
@@ -27,7 +53,7 @@ styling; see ASSESSMENT_AND_REPORTS.md and VALIDATION.md.
 
 **Provider mutation status:** B3D2/B3D3 workflow/UI are locally exercised. B4C1-C5 add production source separation, managed-local grant/custody, durable non-destructive provider-policy governance, exact production-class provider tests, bounded operator retention, distributed authenticated rate authority, deployment deadlines and three-engine browser evidence. B4D1 adds separated listeners; B4D2/D3 add scoped intent/session custody; D4A adds Vault Transit/KV material custody; D4B supervises readiness/reconciliation; D4C joins both planes through direct TLS with restricted PostgreSQL authority and locally exercises the full synthetic-provider flow. D4D adds separate plane-authenticated gateway transport plus the matched-image signing contract. Protected-tag publication and live qualification remain open. See [implementation review](PROVIDER_MUTATION_REVIEW.md).
 
-**As of:** 2026-10-09 (America/New_York)
+**As of:** 2026-10-10 (America/New_York)
 
 **Validation policy:** [Risk-based validation](TESTING_STRATEGY.md) scopes local checks to affected behavior and consumers. Change-aware GitHub CI remains planned; current remote checks are unchanged. Scanner-first priority remains; the immediate slice is recorded below.
 
@@ -407,11 +433,11 @@ qualification; the signed source/build-context contract remains next.
 **Previous OpenSSL checkpoint:** `PQC-052C9E` / ADR 0254 adds direct-header C/C++ OpenSSL RSA source roles for empty object allocation, key context, key-size configuration and key-generation requests. The fresh four-file fixture yields ten owned calls in both modes, with no macro-shadow or missing-include false positives; key/data arguments remain opaque. POCO now exposes six role-specific RSA sites in both modes, including the formerly missed `RSA_new()` at line 311 and separate key generation at 319. Three previously generic RSA rows receive source-backed role replacements; five non-cgo exception-message rows are adjudicated inert without altering the historical oracle. Native/fallback POCO totals are 21/29, not ecosystem accuracy. Construction/configuration stay quantum GRAY with UNKNOWN/LOW operation; key-generation requests retain quantum RED but no actual key-size, provider, build-path or runtime proof. CryptoDB 1.21.0/matrix 1.27.0/classical 1.19.0/corpus 1.3.3; source 0.100.0/report 1.5.0/schema/database/dependencies/authority unchanged. Built and locally qualified for these samples, not ecosystem or production qualified.
 **Previous WebCrypto checkpoint:** `PQC-052C9D` / ADR 0253 adds bounded JavaScript/TypeScript WebCrypto source admission for exact global or Node receivers and selected immutable aliases. HMAC and RSA-OAEP generation/import, sign/verify and encrypt/decrypt calls carry closed, argument-free method/role/selector facts; a declared SHA hash is retained only for generation/import. Thirteen independently authored fixture calls appear in both modes, two same-line calls remain distinct, and lookalikes remain absent. Key/data arguments are absent from JSON/HTML. RSA-OAEP source requests retain quantum RED; declared SHA-1 gets classical YELLOW review; no request proves actual key size, strength, provider or runtime success, and no positive organization-policy requirement passes from this rule. Both parser modes conserve prior broad-campaign observations; reserved-source new counts are unadjudicated. CryptoDB 1.20.0/matrix 1.26.0/classical 1.18.0/corpus 1.3.2; source 0.100.0/report 1.5.0/schema/database/dependencies/authority unchanged. Built and locally qualified for these samples, not ecosystem or production qualified.
 **Previous JavaScript checkpoint:** `PQC-052C9C` / ADR 0252 adds bounded JavaScript jsonwebtoken/jws ownership and source roles, closed explicit selectors, opaque key/token/payload arguments and factory-policy guards. The 18-call authored fixture has two classical RED/sixteen GRAY and six quantum RED/twelve GRAY observations; none becomes GREEN or proves actual key strength/runtime use. Both modes represent three pinned JSONWebtoken source sites with unknown selectors and zero collection failures. Five fallback declaration false positives are explicitly adjudicated and removed; other campaign selections remain. New JWT collectors use v4; other native JavaScript stays v3 and JavaScript lexical filtering advances to v4. TypeScript retains its limited legacy behavior. CryptoDB 1.19.0/matrix 1.25.0/classical 1.17.0/corpus 1.3.1; source 0.100.0/report 1.5.0/schema/database/dependencies/authority unchanged. Built and locally qualified for these samples, not full JavaScript qualification.
-**Immediate next slice:** `PQC-052B2G6C3-C12B2B2B`: after C12B2B2A review/CI/merge, separately guard current job/result/receipt creation and authenticate current actor/selected policy before deriving action scope. A callable SQL wrapper or internally consistent row is not authentication. Preserve atomic acceptance, discovery dispatch, exact receipt retry and local testing. The C12B2B2 parent remains open. Report 1.7/job 1.3, deployed-build/purpose proof, distinct operator approval, immutable action receipt and activated-path concurrency/rollback qualification remain separate. C6 binding conditions, C7 worker-first/drain/rollback and C8 versioned activation remain mandatory; runner version labels are not binary or mTLS authority. Filename/debug labels cannot grant exemptions. Restic source gaps (scrypt, Poly1305, SHA-256, OpenPGP), TLS support-matrix decision, workflow citation correction and fresh blind holdouts remain tracked. C9H stays queued until those application gaps are ranked. No production or ecosystem accuracy claim follows.
+**Immediate next slice:** `PQC-052B2G6C3-C12B2B2B2`: after the creation-role checkpoint's review/CI/merge, establish authenticated current actor/exact selected policy and immutable creation provenance before atomic action-scope composition. Close indirect metadata/dispatch-input assumptions and distinguish historical rows; database role or actor text is not human approval. Preserve dispatch, atomic signed acceptance, exact receipt retry and local testing. C12B2B2B and its parent remain open. Build/purpose proof, distinct operator decision, immutable action receipt, C4 issuance, C6 conditions, C7 drain/rollback and C8 activation remain mandatory. Keep `PQC-052C9H` queued until reviewed restic scrypt/Poly1305/SHA-256/OpenPGP gaps are ranked; TLS support-matrix scope and fresh blind holdouts remain. No production, GREEN or whole-scanner accuracy claim follows.
 
 **Priority decision:** `PQC-043C2B4E` remains paused. See [support matrix](SCANNER_SUPPORT_MATRIX.md) for implemented patterns and [coverage plan](SCANNER_COVERAGE_PLAN.md) for planned languages/mainframes/assets. Production configuration/source loading, live provider operations and protected-tag web publication remain open. The matrix does not change runtime coverage/posture semantics or establish accuracy measurements.
 
-This file is the canonical plain-language status summary. See [Current Architecture V148](CURRENT_ARCHITECTURE_V148.html), [Historical V147](CURRENT_ARCHITECTURE_V147.html), [Historical V146](CURRENT_ARCHITECTURE_V146.html), [Historical V145](CURRENT_ARCHITECTURE_V145.html), [Historical V144](CURRENT_ARCHITECTURE_V144.html), [Historical V143](CURRENT_ARCHITECTURE_V143.html), [Historical V142](CURRENT_ARCHITECTURE_V142.html), [Historical V141](CURRENT_ARCHITECTURE_V141.html), [Historical V140](CURRENT_ARCHITECTURE_V140.html), [Project charter](PROJECT_CHARTER.md), [Manual Production Recovery](MANUAL_PRODUCTION_RECOVERY.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V147 remain historical snapshots.
+This file is the canonical plain-language status summary. See [Current Architecture V149](CURRENT_ARCHITECTURE_V149.html), [Historical V148](CURRENT_ARCHITECTURE_V148.html), [Historical V147](CURRENT_ARCHITECTURE_V147.html), [Historical V146](CURRENT_ARCHITECTURE_V146.html), [Historical V145](CURRENT_ARCHITECTURE_V145.html), [Historical V144](CURRENT_ARCHITECTURE_V144.html), [Historical V143](CURRENT_ARCHITECTURE_V143.html), [Historical V142](CURRENT_ARCHITECTURE_V142.html), [Historical V141](CURRENT_ARCHITECTURE_V141.html), [Historical V140](CURRENT_ARCHITECTURE_V140.html), [Project charter](PROJECT_CHARTER.md), [Manual Production Recovery](MANUAL_PRODUCTION_RECOVERY.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V148 remain historical snapshots.
 
 ## Built and tested
 

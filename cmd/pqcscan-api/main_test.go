@@ -71,6 +71,8 @@ func TestLoadConfigRequiresExplicitSupportedCompatibility(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PQC_POSTGRES_APP_DSN", "host=127.0.0.1 port=5432 dbname=pqcscan user=pqcscan_app")
+	t.Setenv("PQC_POSTGRES_JOB_ISSUER_DSN", "host=127.0.0.1 port=5432 dbname=pqcscan user=test-issuer")
+	t.Setenv("PQC_POSTGRES_RESULT_RECEIVER_DSN", "host=127.0.0.1 port=5432 dbname=pqcscan user=test-receiver")
 	t.Setenv("PQC_API_CREDENTIALS_FILE", path)
 	t.Setenv("PQC_API_LISTEN", "127.0.0.1:8080")
 	t.Setenv("PQC_API_MTLS_IDENTITIES_FILE", "")
@@ -80,6 +82,14 @@ func TestLoadConfigRequiresExplicitSupportedCompatibility(t *testing.T) {
 	t.Setenv("PQC_API_GITHUB_DISCOVERY", "")
 	if _, err := loadConfig(); err != nil {
 		t.Fatalf("ordinary compatibility config rejected: %v", err)
+	}
+	for _, key := range []string{"PQC_POSTGRES_JOB_ISSUER_DSN", "PQC_POSTGRES_RESULT_RECEIVER_DSN"} {
+		t.Run(key, func(t *testing.T) {
+			t.Setenv(key, "")
+			if _, err := loadConfig(); err == nil || !strings.Contains(err.Error(), "distinct job-issuer") {
+				t.Fatal("missing creation source admitted")
+			}
+		})
 	}
 	for _, test := range []struct{ name, variable, value string }{
 		{"report 1.7", "PQC_API_REPORT_SCHEMA_VERSIONS", "1.7.0"},

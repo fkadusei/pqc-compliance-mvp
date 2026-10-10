@@ -1,5 +1,24 @@
 # Architecture and delivery traceability
 
+ADR 0284 → worker publish validates receiver acknowledgment and completes
+outbox cleanup → late heartbeat shutdown cannot replace committed success.
+Channel-coordinated positive/rejected/wrong-receipt cases and the real local
+race-enabled policy path exercise this boundary; earlier failures stay closed.
+
+C12B2B2B1 / ADR 0283 → migration 092 shared-app INSERT revocation + narrow
+NOLOGIN roles → fixed role factories / NewWithCreationDatabases / per-transaction
+identity and grant checks → current issuer CreateJob/dispatch and receiver
+legacy/hybrid acceptance callbacks → same atomic data/audit writes. Unit no-
+fallback/canary/config and migration guards; actual local 42501/grant/SET ROLE/
+cross-purpose/wrong-source/drift/expiry/rollback tests; normal PostgreSQL/API/
+dashboard regressions provide local evidence only. Role custody, indirect
+metadata, old rows, current actor/provenance/action and production remain open.
+Scoped continuing non-author static approval binds exact PR #256 code head
+`ad365cf2…` / base `20106c5…` to the restricted decision digest in ADR 0283.
+AC1–AC3 gate production rollout/custody; AC4–AC6 retain current authority,
+indirect-input and historical-provenance limits. No reviewer-executed tests
+or second human review are claimed. Final-head CI remains separate.
+
 PQC-052B2G6C3 C12B2B2A / ADR 0282 → uncalled
 `Store.CheckAcceptedHybridResult` read-only repeatable-read/forced-RLS
 snapshot → bounded strict stored JSON/projection/indexed metadata →

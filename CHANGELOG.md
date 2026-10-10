@@ -1,5 +1,19 @@
 # Changelog
 
+- PQC-052B2G6C3 C12B2B2B1 / ADR 0283: remove shared-app job/result/receipt
+  INSERT (table and columns), introduce restricted NOLOGIN issuer/receiver
+  roles and bind current creation/dispatch/acceptance to distinct pools.
+  Recheck principal/grants/endpoint/expiry per transaction, with no fallback.
+  API startup now needs two operator-owned sources; local tests provision and
+  remove temporary identities. No action, posture discount, 1.7/1.3 or
+  production qualification. Actor/provenance/indirect metadata remain open.
+  ADR 0284 corrects only post-acknowledgment heartbeat outcome ordering;
+  rejected submissions/invalid receipts retain failure and exact retry.
+  Scoped continuing non-author static approval covers PR #256 code head
+  `ad365cf2…` with no required code correction; ADRs retain AC1–AC6 and
+  exact-source annotations. No reviewer-executed test or production approval;
+  required final-head CI/merge remain separate.
+
 - PQC-052B2G6C3 C12B2B2A / ADR 0282: add an uncalled read-only accepted-hybrid
   integrity checkpoint. Reverify both signatures, canonical receipt digests,
   stored projections, policy-bound decisions and historical chronology.

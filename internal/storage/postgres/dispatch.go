@@ -142,7 +142,7 @@ func (s *Store) DispatchNextScanIntent(ctx context.Context, organizationID strin
 	}
 	var outcome dispatch.Outcome
 	var selectedIntent discovery.ScanIntent
-	err := s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+	err := s.withCreationTenantTx(ctx, organizationID, jobIssuerRole, func(tx *sql.Tx) error {
 		outcome = dispatch.Outcome{}
 		selectedIntent = discovery.ScanIntent{}
 		var intent discovery.ScanIntent

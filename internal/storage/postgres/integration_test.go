@@ -47,10 +47,7 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 	}
 	appDB := openIntegrationDB(t, ctx, appDSN)
 	t.Cleanup(func() { appDB.Close() })
-	store, err := New(appDB)
-	if err != nil {
-		t.Fatal(err)
-	}
+	store := creationIntegrationStore(t, ctx, adminDB, appDB, appDSN)
 
 	organizationID, err := randomID("integration-")
 	if err != nil {
@@ -981,7 +978,7 @@ func assertAcceptedResultRuntimeWriteDenied(t *testing.T, ctx context.Context, d
 			has_any_column_privilege(current_user,$1::text,'UPDATE'),
 			has_any_column_privilege(current_user,$1::text,'REFERENCES')`, table).Scan(
 			&user, &canSelect, &canInsert, &canUpdate, &canDelete, &canTruncate, &canReferences, &canTrigger, &canColumnUpdate, &canColumnReferences)
-		if err != nil || user != "pqcscan_app" || !canSelect || !canInsert || canUpdate || canDelete || canTruncate || canReferences || canTrigger || canColumnUpdate || canColumnReferences {
+		if err != nil || user != "pqcscan_app" || !canSelect || canInsert || canUpdate || canDelete || canTruncate || canReferences || canTrigger || canColumnUpdate || canColumnReferences {
 			t.Fatalf("runtime result grants for %s: user=%q select=%t insert=%t update=%t delete=%t truncate=%t references=%t trigger=%t column_update=%t column_references=%t error=%v",
 				table, user, canSelect, canInsert, canUpdate, canDelete, canTruncate, canReferences, canTrigger, canColumnUpdate, canColumnReferences, err)
 		}

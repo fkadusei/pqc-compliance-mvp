@@ -72,6 +72,10 @@ export PQC_POSTGRES_ADMIN_DSN="host=127.0.0.1 port=$PQC_POSTGRES_PORT dbname=$PQ
 export PQC_POSTGRES_APP_DSN="host=127.0.0.1 port=$PQC_POSTGRES_PORT dbname=$PQC_POSTGRES_DB user=pqcscan_app password=$PQC_POSTGRES_APP_PASSWORD sslmode=disable"
 export PQC_API_CREDENTIALS_FILE=.api-credentials.json
 
+# Set sources through approved operator-owned credential custody first.
+: "${PQC_POSTGRES_JOB_ISSUER_DSN:?Set the distinct job-issuer source}"
+: "${PQC_POSTGRES_RESULT_RECEIVER_DSN:?Set the distinct result-receiver source}"
+
 make postgres-migrate
 ./bin/pqcscan-db provision-organization --id example-org --name "Example Organization"
 make build-api
@@ -227,9 +231,16 @@ Runner public-key registration accepts algorithm `Ed25519` with exactly 32 decod
 
 ## Configuration
 
+Migration 092 removes shared-runtime creation INSERT. Follow
+[creation authority](CREATION_DATABASE_AUTHORITY.md) before API startup.
+Automated tests provision disposable identities internally; normal startup
+requires independently provisioned sources, with no app/admin fallback.
+
 | Variable | Default | Meaning |
 |---|---|---|
 | `PQC_POSTGRES_APP_DSN` | required | Restricted runtime PostgreSQL connection |
+| `PQC_POSTGRES_JOB_ISSUER_DSN` | required | Distinct restricted issuer LOGIN; fixed issuer role |
+| `PQC_POSTGRES_RESULT_RECEIVER_DSN` | required | Another restricted receiver LOGIN; fixed receiver role |
 | `PQC_API_CREDENTIALS_FILE` | required | Permission-restricted local credential configuration |
 | `PQC_API_MTLS_IDENTITIES_FILE` | unset | Strict workload SPIFFE/fingerprint enrollment registry; enables mTLS when supplied with all TLS files |
 | `PQC_API_TLS_CERT_FILE` | unset | Control-plane TLS certificate chain |

@@ -265,7 +265,7 @@ make postgres-test
 
 The live test requires the administrative and application DSNs documented in [`docs/POSTGRES_DEVELOPMENT.md`](docs/POSTGRES_DEVELOPMENT.md). It verifies RLS default-deny behavior, governed job/key creation, immutable normalized evidence imports, authenticated HTTP tenant/role binding, exact hybrid key-pair leasing, Ed25519-only downgrade rejection, dual-signature tamper rollback, atomic acceptance, exact retry, retained signatures, and concurrent leasing. Do not point it at production. Browsers and scanner workers never connect directly to PostgreSQL.
 
-Build and run the local-only API after provisioning an organization and creating a private development credential file:
+Build and run the local-only API after provisioning an organization, creating a private development credential file, and setting distinct operator-owned issuer/receiver database sources as described in [creation database authority](docs/CREATION_DATABASE_AUTHORITY.md):
 
 ```bash
 make build-db build-api

@@ -1,5 +1,21 @@
 # MVP Threat Model
 
+## C12B2B2B1 creation-role separation (ADR 0283)
+
+Direct shared-runtime fabrication is blocked by table AND column INSERT
+revocation on jobs/results/receipts, with no creator membership. Fixed distinct
+issuer/receiver sources have narrow cross-purpose grants, forced RLS, no
+elevation/inheritance and repeated principal/endpoint/grant/expiry checks.
+Explicit pg_temp-last search order prevents table-shadow selection; source
+failure cannot borrow browser/app/admin authority. Normal persistence remains
+atomic. Creator credentials, indirect app metadata/lifecycle writes and DBA
+control remain trusted; old rows are not retroactively authenticated. Issuer
+timestamp UPDATE for FOR SHARE is a real residual privilege. Current human/
+policy/provenance and action-scope composition remain B2B2B2. Migration can
+break old writers and couples API startup to source readiness; drain, custody,
+rotation/outage/rollback/topology qualification is mandatory before production.
+No action/1.7/1.3/posture/suppression/remediation authority is enabled.
+
 ## C12B2B2A accepted-hybrid checkpoint (ADR 0282)
 
 Stored row presence is not issuance authority. A dormant read-only tenant

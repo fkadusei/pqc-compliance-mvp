@@ -75,10 +75,7 @@ func TestLiveGovernedGitHubCollectorRun(t *testing.T) {
 	}
 	appDB := openLiveCollectorDatabase(t, ctx, appDSN)
 	t.Cleanup(func() { appDB.Close() })
-	store, err := postgres.New(appDB)
-	if err != nil {
-		t.Fatal(err)
-	}
+	store := creationLiveStore(t, ctx, appDB)
 	organizationID := fmt.Sprintf("github-live-%d", time.Now().UnixNano())
 	t.Cleanup(func() { cleanupLiveCollectorOrganization(t, adminDB, organizationID) })
 	now := time.Now().UTC().Truncate(time.Millisecond)

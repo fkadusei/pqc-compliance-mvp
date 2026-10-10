@@ -40,10 +40,7 @@ func TestAuthenticatedPostgresLifecycle(t *testing.T) {
 	}
 	appDB := openAPIIntegrationDB(t, ctx, appDSN)
 	t.Cleanup(func() { appDB.Close() })
-	store, err := postgres.New(appDB)
-	if err != nil {
-		t.Fatal(err)
-	}
+	store := creationAPIStore(t, ctx, adminDB, appDB, appDSN)
 	organizationID := fmt.Sprintf("api-integration-%d", time.Now().UnixNano())
 	t.Cleanup(func() { cleanupAPIOrganization(t, adminDB, organizationID) })
 	if err := store.UpsertOrganization(ctx, postgres.Organization{ID: organizationID, Name: "API Integration"}); err != nil {

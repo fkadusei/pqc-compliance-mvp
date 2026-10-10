@@ -44,10 +44,15 @@ var (
 )
 
 // Store persists hosted control-plane state. The supplied database handle must
-// use the restricted pqcscan_app role for runtime operations; migrations use a
-// separate administrative handle.
+// use the restricted pqcscan_app role for shared reads/lifecycle operations.
+// Creation requires separately bound issuer/receiver pools. Migrations use a
+// separate administrative handle; it cannot be a runtime creation fallback.
 type Store struct {
 	db                          *sql.DB
+	jobIssuer                   *sql.DB
+	resultReceiver              *sql.DB
+	issuerIdentity              creationIdentity
+	receiverIdentity            creationIdentity
 	providerRuntimeCapabilities providermanagement.RuntimeCapabilitySource
 }
 
@@ -899,7 +904,7 @@ func (s *Store) CreateJob(ctx context.Context, job execution.ScanJob) error {
 	if err != nil {
 		return fmt.Errorf("create scan job: encode job: %w", err)
 	}
-	return s.withTenantTx(ctx, job.OrganizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+	return s.withCreationTenantTx(ctx, job.OrganizationID, jobIssuerRole, func(tx *sql.Tx) error {
 		var current execution.AssetContext
 		err := tx.QueryRowContext(ctx, `SELECT id,name,type,platform,owner_directory_id,owner_name,owner_email,owner_team
 			FROM assets WHERE organization_id=$1 AND id=$2`, job.OrganizationID, job.Asset.ID).Scan(
@@ -1623,7 +1628,7 @@ func (s *Store) AcceptResult(ctx context.Context, organizationID string, submiss
 		return execution.AcceptanceDecision{}, invalidInput(errors.New("accept result: received time must be a non-zero UTC timestamp"))
 	}
 	var decision execution.AcceptanceDecision
-	err := s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+	err := s.withCreationTenantTx(ctx, organizationID, resultReceiverRole, func(tx *sql.Tx) error {
 		var state execution.JobState
 		var jobJSON []byte
 		var storedJobSchema string
@@ -1744,7 +1749,7 @@ func (s *Store) AcceptHybridResult(ctx context.Context, organizationID string, s
 		return execution.AcceptanceDecision{}, invalidInput(errors.New("accept hybrid result: received time must be a non-zero UTC timestamp"))
 	}
 	var decision execution.AcceptanceDecision
-	err := s.withTenantTx(ctx, organizationID, sql.LevelSerializable, func(tx *sql.Tx) error {
+	err := s.withCreationTenantTx(ctx, organizationID, resultReceiverRole, func(tx *sql.Tx) error {
 		var state execution.JobState
 		var jobJSON []byte
 		var storedJobSchema string

@@ -1,5 +1,85 @@
 # Validation Record
 
+## PQC-052B2G6C3-C12B2B2B1 creation-role separation — 2026-10-10
+
+Documentation-only review follow-up: frozen continuing non-author static
+APPROVE WITH CONDITIONS covers exact PR #256 code head
+`ad365cf2fb64aaff6c0b1fb626f075c4ad9e7e56` against
+`20106c5aba94fef33317282057e0830f8402ddfc` (47 implementation files).
+Restricted decision SHA-256:
+`f8122b633befa35499f32e06737da3a04586a8a39f2e8d1c639a554be7b375e0`.
+No required code correction; no reviewer-executed tests, migrations or DB
+operations, and no second human reviewer. ADR 0283 carries AC1–AC6; rollout/
+custody and current-actor/provenance/action gates remain mandatory and open.
+The frozen file is unchanged and stays outside Git. Exact-source annotations
+clarify the two new DSN caps (not the app DSN), ten scan_jobs column grants
+(not ten per table), and channel-coordinated tests with ticker/timeouts
+(not timer-free). No runtime, migration, grant or contract change follows.
+At live pre-follow-up inspection, code-head CI run `38025395326` had browser
+and three native-parser jobs successful; required test was still running.
+Fuzz was skipped, not passed. This is not a whole-run success; final-head
+CI remains required before merge. This documentation-only follow-up selects
+governance, whitespace and complete outgoing-diff/claim inspection; no local
+runtime/database/browser/fuzz rerun is needed for unchanged executable code.
+`make test-governance` and `git diff --check` passed. The complete nine-file
+documentation diff was inspected; numbered diagrams, runtime/code/tests,
+released migrations, modules, .env, CHAT.md, reports and reviewer files are
+unchanged/excluded. The restricted decision's digest was rechecked unchanged.
+
+Change class: behavior-affecting privilege migration 092, current creation/
+dispatch/acceptance transaction routing, fixed-role factories, startup config
+and local test support (ADR 0283). No signed schema, algorithm, dependency,
+posture or action-proposal caller change.
+
+Passed locally so far: focused unit/config/migration tests; real local PostgreSQL
+creation-role/dispatch/signed acceptance/dashboard lifecycle; current migration
+and full make postgres-test regression; uncached Go suite and affected vet;
+affected-package race tests; native/non-cgo report-1.7 parity and Windows AMD64/
+ARM64 cross-builds (not runtime execution). A focused DB run passed after
+expiry/immutable-update grant checks. Table/column INSERT, SET ROLE and cross-
+purpose writes fail 42501; swapped/app/admin sources close; drift and expired
+logins cannot reach callbacks. Controlled issuer job/audit failure rolls back.
+The new boundary test runs uncached in make postgres-test.
+
+First DB run found obsolete app INSERT expectations and test LOGIN cleanup
+missing CONNECT revocation. Expectations now assert denial; cleanup revokes
+CONNECT before exact DROP ROLE. Six leftover test accounts were inventoried
+(CONNECT dependencies only) and removed, without project-data deletion. One
+cleanup command mistyped a role and rolled back entirely before correction.
+Failed runs are not passes. Subsequent runs passed and temporary LOGIN count
+was zero. Credentials are generated/consumed in-process, never printed/saved;
+no .env edit or standing account provisioning. A nonfatal sandbox module-cache
+warning did not prevent migration build/application.
+
+Final post-hardening gates passed: uncached full Go suite, go vet ./..., native/
+non-cgo parity and affected non-cgo packages, governance and whitespace checks;
+full PostgreSQL regression, affected native race suite and three consecutive
+race-enabled creation/dispatch/hosted-policy runs. API binary build and opt-in
+GitHub collector/worker tag compilation passed; that compilation executes no
+live test. Windows cross-builds passed earlier in this slice. Disposable LOGIN
+count was zero after final tests. Live GitHub/provider tests are not run; setup is compile-
+checked only and now needs explicitly provisioned sources. Browser UI and broad
+fuzz/load/HA/credential-custody qualification are not implied. Single-backend/
+direct-membership limits, trusted credentials, indirect app metadata, old rows,
+current actor/policy/provenance, action receipt and production rollout/rotation/
+outage/rollback remain unqualified. Independent review and required CI are separate.
+
+An additional race-enabled policy run exposed acknowledged completion being
+replaced by a late heartbeat 409 after receipt/outbox completion. ADR 0284 fixes
+only that post-acknowledgment outcome; deterministic positive/rejected/wrong-
+receipt tests and the three real race runs passed. Full worker race tests pass.
+The first opt-in tag compile found an existing recording adapter missing
+ResolvePolicy; forwarding was added and compile now passes. Failed attempts
+are not passes, and no arbitrary heartbeat rejection is accepted as success.
+Both creation pools remain co-resident: this is not process/credential isolation.
+The complete outgoing code/test/doc diff and selected paths were inspected;
+historical diagram V148, old migrations, module manifests, .env, CHAT.md,
+local reports and restricted reviewer files are unchanged/excluded from staging.
+
+Previous delivery verified live: #255 final CI 38019217995 passed on
+c4ad4e01e9099c72e337e5de1e68584d8620c0df; merge is
+20106c5aba94fef33317282057e0830f8402ddfc. Fuzz skipped, not passed.
+
 ## PQC-052B2G6C3-C12B2B2A non-issuing hybrid revalidation — 2026-10-09
 
 Change class: dormant execution/SQL evidence-integrity groundwork (ADR 0282),

@@ -21,6 +21,29 @@ func TestMigrationCatalogIsOrderedAndChecksummed(t *testing.T) {
 	}
 }
 
+func TestCreationRolesMigrationClosesRuntimeInsert(t *testing.T) {
+	all, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, m := range all {
+		if m.version == "092_separate_creation_roles.sql" {
+			body = m.body
+		}
+	}
+	for _, want := range []string{"REVOKE INSERT ON scan_jobs,scan_results,result_receipts FROM pqcscan_app;", "REVOKE INSERT (organization_id,id,asset_id,state,execution_mode,requested_at,", "ON scan_jobs FROM pqcscan_app;", "NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS", "ON scan_jobs TO pqcscan_job_issuer;", "ON scan_results TO pqcscan_result_receiver;", "ON result_receipts TO pqcscan_result_receiver;"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("migration missing %q", want)
+		}
+	}
+	for _, bad := range []string{"DROP CONSTRAINT", "GRANT pqcscan_job_issuer TO pqcscan_app", "GRANT pqcscan_result_receiver TO pqcscan_app", "CREATE FUNCTION", "LOGIN PASSWORD"} {
+		if strings.Contains(body, bad) {
+			t.Errorf("migration widened authority: %q", bad)
+		}
+	}
+}
+
 func TestReport17LeaseShapeMigrationKeepsIssuanceDormant(t *testing.T) {
 	migrations, err := loadMigrations()
 	if err != nil {
