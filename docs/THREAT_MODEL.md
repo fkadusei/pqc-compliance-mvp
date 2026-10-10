@@ -1,5 +1,19 @@
 # MVP Threat Model
 
+## C12B2B2A accepted-hybrid checkpoint (ADR 0282)
+
+Stored row presence is not issuance authority. A dormant read-only tenant
+checkpoint rejects inconsistent job/result/projection/receipt/lease/key/
+policy snapshots, signature/digest substitution and invalid chronology with
+a fixed non-reflective error. It releases no report, actor or scope; an AST
+tripwire prohibits product callers. Rollback can deny it without changing
+receipt retry; later revocation preserves history, not current eligibility.
+Direct INSERT and coordinated creator fabrication remain possible, as a
+deliberate unit test demonstrates. Five-second DB/context bounds are not
+preemptive CPU/allocation proof; result buffers may total 48 MiB before copies.
+Guard creation and current actor/selection, then repeat authorization atomically
+before future action use. No 1.7/1.3, exemption or remediation activation.
+
 Python quoted-source evidence laundering (ADR 0255): an untrusted repository
 can place `rsa.generate_private_key(...)` or weak-size text inside a quoted
 migration note, log argument, multiline string or f-string literal and cause

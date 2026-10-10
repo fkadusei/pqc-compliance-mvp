@@ -622,6 +622,7 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 		t.Fatalf("unexpected acceptance: %+v", decision)
 	}
 	assertJobPersistence(t, ctx, appDB, organizationID, job.JobID, execution.JobCompleted, false, 1)
+	testAcceptedHybridRevalidation(t, ctx, adminDB, store, organizationID, job.JobID, compatibility)
 	assertAcceptedResultRuntimeWriteDenied(t, ctx, appDB, organizationID, job.JobID)
 
 	retry, err := store.AcceptHybridResult(ctx, organizationID, submission, inputTime.Add(20*time.Minute), compatibility)

@@ -1,5 +1,19 @@
 # Architecture and delivery traceability
 
+PQC-052B2G6C3 C12B2B2A / ADR 0282 → uncalled
+`Store.CheckAcceptedHybridResult` read-only repeatable-read/forced-RLS
+snapshot → bounded strict stored JSON/projection/indexed metadata →
+`execution.RevalidateAcceptedHybrid` reuses both-signature acceptance,
+exact digests, policy re-evaluation and reconstructed chronology → only
+nil or fixed error. Unit mutation/creator counterexample, disposable
+PostgreSQL twelve-row-mutation restoration, hosted policy integration
+and AST no-product-caller tripwire map to this integrity claim only.
+Direct INSERT and current creator/actor/selection authority remain
+C12B2B2B. The C12B2B2 parent and action/1.7/1.3 activation remain open.
+Hash-pinned non-author static approval covers PR #255 code head `d4db2299…`;
+the reviewer ran no tests. ADR 0282 carries AC1–AC7 and separately annotated
+source-citation/wiring corrections. Final required CI is a distinct merge gate.
+
 PQC-052B2G6C3 C12B2B1 / ADR 0281 → migration 091 replaces runtime
 result/receipt grants with SELECT/INSERT only → PostgreSQL integration
 checks effective privileges, four SQLSTATE 42501 mutation denials, one
@@ -8,8 +22,8 @@ The full local PostgreSQL regression passes. Direct INSERT, privileged
 maintenance and old-schema job creation remain outside this guarantee;
 C12B2B2 must prove guarded provenance before action-review scope issuance.
 The hash-pinned non-author static decision approves PR #254 code head
-`e1e1d16…`; the reviewer ran no tests. Code-head CI passed; final-head
-CI remains a separate merge gate. ADR 0281 records all six activation
+`e1e1d16…`; the reviewer ran no tests. Final CI run `38015029230` passed
+and #254 merged as `c901443…`. ADR 0281 records all six activation
 conditions without promoting row immutability into creation authority.
 
 PQC-052B2G6C3 C12B2A / ADR 0280 → existing forced-RLS

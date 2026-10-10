@@ -1122,6 +1122,19 @@ migration 090 still permits direct old-schema job INSERT. No reader may
 promote these rows to action authority until C12B2B2 closes those paths
 and binds accepted signature, receipt, job, policy and actor state.
 
+ADR 0282 adds uncalled `Store.CheckAcceptedHybridResult`. A read-only
+REPEATABLE READ transaction sets tenant/statement timeout, requires the
+restricted app role, obtains a DB clock and loads bounded job/result bytes,
+receipt, closed lease with NULL dormant capability, public keys and policy.
+Indexed job timestamps match at PostgreSQL microsecond precision; signed JSON
+timestamps remain unchanged. Strict typed projection equality handles JSONB
+ordering without rewriting history. `execution.RevalidateAcceptedHybrid`
+reverifies exact receipt replay then reconstructs historical new acceptance
+in memory to recheck chronology and supplied compatibility. List rollback
+denies the checkpoint without changing ordinary exact receipt retry. Limits
+are cooperative, not CPU/load qualification. No actor, creation authorization,
+action scope or receipt is issued; C12B2B2B authority separation remains.
+
 Report 1.7 has no producer, issuing job/lease capability or hosted result acceptance;
 `execution.ValidateResult` explicitly denies it even if standalone report
 validation succeeds. A later guarded rollout must bind it into hybrid

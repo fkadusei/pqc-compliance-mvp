@@ -1,5 +1,15 @@
 # Changelog
 
+- PQC-052B2G6C3 C12B2B2A / ADR 0282: add an uncalled read-only accepted-hybrid
+  integrity checkpoint. Reverify both signatures, canonical receipt digests,
+  stored projections, policy-bound decisions and historical chronology.
+  Return only nil or a fixed error. Direct INSERT and creator/current-actor
+  authentication are NOT closed; the C12B2B2 parent remains open. No action
+  authority, posture discount or report-1.7/job-1.3 enablement.
+  Scoped continuing non-author static approval covers PR #255 code head
+  `d4db2299…`; ADR 0282 carries seven activation conditions. Final required
+  CI remains separate; no reviewer-executed test or production claim.
+
 - PQC-052B2G6C3 C12B2B1 / ADR 0281: migration 091 removes runtime
   UPDATE, DELETE and other unnecessary privileges from accepted results
   and receipts, retaining SELECT/INSERT for current acceptance and replay.
@@ -7,7 +17,7 @@
   and normal hybrid acceptance/retry remain intact in local PostgreSQL.
   Direct INSERT and authenticated review-scope issuance remain open.
   Scoped non-author static approval covers PR #254 code head `e1e1d16…`;
-  code-head CI passed, while final documentation-head CI remains separate.
+  final-head CI run `38015029230` passed and #254 merged as `c901443…`.
   ADR 0281 retains six mandatory activation conditions.
 
 - PQC-052B2G6C3 C12B2A / ADR 0280: add an uncalled, non-issuing

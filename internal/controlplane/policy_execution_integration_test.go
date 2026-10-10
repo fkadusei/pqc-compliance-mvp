@@ -228,6 +228,9 @@ func TestHostedPolicyDecisionSignedAndAccepted(t *testing.T) {
 	if err != nil || duplicate.Status != execution.AcceptanceDuplicate {
 		t.Fatal("exact signed retry did not return the original receipt", err)
 	}
+	if err := store.CheckAcceptedHybridResult(ctx, org, job.JobID, compat); err != nil {
+		t.Fatal("policy-bound accepted snapshot did not revalidate", err)
+	}
 	if _, err := store.AcceptHybridResult(ctx, "other-org", submission, time.Now().UTC(), compat); err == nil {
 		t.Fatal("cross-tenant signed submission was accepted")
 	}
