@@ -10,8 +10,13 @@ creation/acceptance/exact retry remain unchanged. Local interleaving proves a
 receipt changed between cores cannot mix views, while a fresh call rejects it.
 Current consistency is still not original creation or authority after return;
 later key revocation preserves history, not current key eligibility. Shared
-bounds/timeouts are not total memory/CPU or production qualification. Review
-and CI remain separate. The C12B2B2B2B parent stays open for the one-use private
+bounds/timeouts are not total memory/CPU or production qualification. The
+checkpoint is approved by a frozen continuing non-author static decision for PR #258
+head `72e33be7…` over `6e8e3628…`, with no required correction. ADR 0286
+records AC1–AC6, exact-source annotations and reproducible byte-slice hashes.
+No reviewer-executed tests or second human reviewer are claimed. Code-head CI
+`38034417419` succeeded; fuzz skipped, not passed. Final-head CI/merge remain
+separate. The C12B2B2B2B parent stays open for the one-use private
 ceremony, immutable authenticated provenance and authorized write composition.
 [Current Architecture V151](CURRENT_ARCHITECTURE_V151.html) preserves V150;
 [developer/reviewer guide](ATOMIC_MANAGED_REVIEW_SNAPSHOT.md).

@@ -2,6 +2,23 @@
 
 ## PQC-052B2G6C3-C12B2B2B2B1 shared managed review — 2026-10-10
 
+Documentation-only frozen-review follow-up: scoped continuing non-author static
+APPROVE binds exact #258 code head
+`72e33be7fb0aa15ad323a9e5328600a514736eeb` over
+`6e8e3628ebd921714111e6ace285fd2df1e12997`; restricted decision SHA-256
+`e4e8bc5fb5f151921c4865b86546b8d013cde1f65a1c0a6c876e5713a0652e2e`.
+Original decision stays outside Git. No required correction; all AC1–AC6
+remain open. Static reviewer execution only; no reviewer-run build/test/DB or
+second human reviewer claimed. ADR 0286 documents exact slicing conventions,
+independently re-executed against both committed refs with byte equality and
+matching published hashes; wording annotations do not alter the frozen record.
+Live code-head workflow `38034417419` completed SUCCESS (test/browser/three
+parser platforms successful); fuzz SKIPPED is not a campaign pass. Main strict
+required test and conversation protections remain; no GitHub review/thread
+exists and no unresolved thread is hidden by pagination. Final doc-head CI
+and merge remain separate. Review follow-up uses governance and whitespace
+checks plus outgoing-diff inspection; no new runtime qualification claimed.
+
 Change class: dormant read-only PostgreSQL snapshot composition and shared
 source hardening (ADR 0286), tests/documentation. No product caller, authorized
 writer, one-use ceremony, provenance/scope/action receipt, schema, migration,
@@ -53,7 +70,8 @@ copies/extra loads. Existing scheduled/manual fuzz budget is unchanged; no new
 fuzz-campaign pass is claimed. Current server-owned ceremony/approval authority,
 immutable creation, trusted-writer/indirect-input/historical treatment and
 authorized write composition remain next. Report 1.7/job 1.3/action stay closed.
-Independent review and final remote CI are separate pending gates.
+At initial code submission, independent review and final remote CI were
+separate pending gates; the frozen-review follow-up above supersedes that status.
 Final post-test-addition runs repeated the composed PostgreSQL lifecycle three
 times under race and once under non-cgo; all passed and temporary LOGIN count
 was zero. Complete outgoing source/test/doc changes were inspected. Migrations,

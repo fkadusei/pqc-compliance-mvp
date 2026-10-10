@@ -7,6 +7,10 @@
   interleaving, signature/canary/policy/credential/revocation and concurrent
   non-mutation tests; AST single-snapshot/no-product-caller gates. No creation,
   scope, receipt, approval, action or 1.7/1.3 enablement; parent ceremony open.
+  Scoped continuing non-author static APPROVE covers #258 code head
+  `72e33be7…`, no required correction; ADR 0286 records six open activation
+  conditions, exact-source annotations and reproducible comparison delimiters.
+  Final-head required CI is separate; no production/parent completion claimed.
 
 - PQC-052B2G6C3 C12B2B2B2A / ADR 0285: add a dormant read-only current
   managed-local session/job/policy checkpoint with opaque session/CSRF proof,

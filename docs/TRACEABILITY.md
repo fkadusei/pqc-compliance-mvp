@@ -9,6 +9,11 @@ credential change, later historical key revocation, exact retry and thirteen-
 table concurrent non-mutation map to consistency only. Common source hardening
 also applies to dormant standalone readers. No one-use creation/provenance,
 authorized write, action output or production qualification; parents stay open.
+Frozen continuing non-author static APPROVE for #258 `72e33be7…` / `6e8e3628…`
+binds to the restricted decision digest in ADR 0286. AC1–AC6 remain open;
+F-2 comparison delimiters are now reproducible and exact-source annotations
+preserve the frozen record. No reviewer-executed tests/second human reviewer;
+final-head required CI/merge remain separate.
 
 C12B2B2B2A / ADR 0285 → CheckCurrentManagedJobSelection → restricted
 read-only forced-RLS snapshot and DB time → opaque session/CSRF and current

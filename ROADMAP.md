@@ -6,7 +6,10 @@ DB instant. Data-validation cores are unchanged; no product caller, write,
 scope/receipt or approval. Interleaving evidence proves consistent views, not
 authority after return or original provenance. The parent remains open; B2
 must provide the one-use private ceremony and immutable authenticated creation
-before authorized write composition. Review/CI and production remain separate.
+before authorized write composition. Scoped continuing non-author static
+APPROVE covers #258 code head `72e33be7…`; ADR 0286 retains all six activation
+conditions and reproducible suffix conventions. Final-head CI/merge and
+production remain separate; no second human review is claimed.
 [ADR 0286](docs/adr/0286-non-issuing-atomic-managed-review-snapshot.md).
 
 **Previous: PQC-052B2G6C3-C12B2B2B2A / ADR 0285.** A real managed-local

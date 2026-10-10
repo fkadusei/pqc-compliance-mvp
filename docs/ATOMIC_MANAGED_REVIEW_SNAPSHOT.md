@@ -3,6 +3,12 @@
 ADR 0286 stages C12B2B2B2B1, NOT a creation ceremony or action authority.
 `CheckManagedAcceptedReview` has no product caller and returns only nil/error.
 
+Frozen continuing non-author static review approves PR #258 code head
+`72e33be7…` against `6e8e3628…`, with no required correction. ADR 0286 records
+the restricted decision digest, six open activation conditions, source wording
+annotations and exact suffix-comparison convention. No reviewer-executed test
+or second human review; final-head CI and production remain separate.
+
 ## Data flow
 
 Opaque session/CSRF + checked job/policy tuple → one restricted read-only

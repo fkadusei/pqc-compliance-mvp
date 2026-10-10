@@ -1,7 +1,7 @@
 # ADR 0286: Compose managed selection and accepted integrity in one read-only view
 
 Date: 2026-10-10
-Status: C12B2B2B2B1 built/local groundwork; review and required CI pending
+Status: C12B2B2B2B1 built/local groundwork; scoped static review approved; final-head required CI separate
 
 ## Decision and limits
 
@@ -52,6 +52,26 @@ The extracted suffix digests used for local equivalence comparison are:
 
 These are code-comparison checkpoints, not new product cryptographic profiles,
 independent approval or a general proof of program equivalence.
+
+### Reproducible suffix convention
+
+Compare committed UTF-8 bytes from `git show <ref>:<path>` at base
+`6e8e3628ebd921714111e6ace285fd2df1e12997` and reviewed head
+`72e33be7fb0aa15ad323a9e5328600a514736eeb`. Select start-inclusive,
+end-exclusive byte slices using these literal markers (the escapes below mean
+an actual tab or newline, not backslash characters):
+
+| File under internal/storage/postgres | Start marker | End marker |
+| --- | --- | --- |
+| current_job_selection.go | `\t// Bound the existing session loader` | `\nfunc validCurrentJobSelection` |
+| accepted_hybrid.go | `\tvar jobBody []byte` | `\nfunc sameCanonicalJSON` |
+
+Require both markers to exist in order; compare the slices byte-for-byte, then
+SHA-256 those exact bytes. Do not trim, reformat or normalize line endings.
+The slices include the closing function brace and intervening bytes before
+the next declaration, not solely an AST body. These delimiters reproduce the
+two digests above. A differently delimited slice has a different digest and
+must not be treated as a predicate change without byte-level comparison.
 
 ## What is proved, and what is not
 
@@ -104,3 +124,46 @@ Do not reinterpret this read-only composition as AC2 activation. All ADR 0285
 AC1–AC6, C4/C6/C7/C8 and later build/purpose/operator/action-receipt gates remain.
 Hosted report 1.7/job 1.3, exemptions, suppression overrides and remediation
 stay disabled. Earlier numbered architecture snapshots/reviewer records remain.
+
+## Frozen review disposition — 2026-10-10
+
+Continuing non-author reviewer `independent-review-agent@pqcscan/2026-10-07`
+approves PR #258 at the exact reviewed head/base above, with no required
+correction. Restricted decision SHA-256:
+`e4e8bc5fb5f151921c4865b86546b8d013cde1f65a1c0a6c876e5713a0652e2e`.
+The unchanged decision remains outside Git. The reviewer independently
+reproduced predicate byte equality; a differently delimited reviewer suffix
+digest is not the reproduction convention above. Static reads/comparison only:
+no reviewer-executed build, tests or database operation; author local evidence
+is inspected claims. Same continuing reviewer, no second human review. CI is
+a separate gate; code-head run `38034417419` succeeded, fuzz skipped (not passed).
+
+All six reviewer activation conditions remain open for C12B2B2B2B2:
+
+| Condition | Required future boundary, not enabled here |
+| --- | --- |
+| AC1 | One-use private creation/selection ceremony; immutable at-most-once custody, exact-command private transport, first-epoch creator revocation/remediation and no anonymous mirror into a current-credential ceremony. |
+| AC2 | Immutable authenticated event provenance, launcher/origin-role identity binding and signed status predicates. |
+| AC3 | Active organization policy plus distinct operator decision; registration/caller compatibility alone is insufficient. |
+| AC4 | Trusted identity/metadata-writer compromise and indirect-input/mirror treatment. |
+| AC5 | Historical-row denial: pre-0285 rows gain no authenticated provenance. |
+| AC6 | Checks and any scope grant within the same authorized WRITE transaction; read-only composition is not AC2 activation. |
+
+AC1/AC2's custody, launcher, signed-predicate and remediation wording records
+reviewer concerns for the later design. It does not approve a particular
+keystore/signing architecture or authorize key remediation in this slice.
+Other C4/C6/C7/C8 and build/purpose/action-receipt gates remain unchanged.
+
+Author exact-source annotations, without editing the frozen decision: DB time
+is the **last**, not third, argument of both core calls (third is organization).
+The older accepted wrapper already checked elevated role flags/current user/RLS;
+the new session-user/expiry/membership/INSERT/search-path/borrow boundaries are
+additional hardening. Nil means success; every failure is a fixed non-nil
+sentinel. The tested compatibility change is rollback, not roll-forward.
+Public wrappers expose no callback; the helper's callback is private code only.
+
+Informational findings retained: fixed errors intentionally obscure both
+pre-DB rejection and stored inconsistency (future operator triage must not
+assume either); the 13-table non-mutation proof must expand with future data
+dependencies; one shared five-second budget may deny valid checks under load
+and is not load/HA qualification. F-2 is addressed by the suffix convention.
