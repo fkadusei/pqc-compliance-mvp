@@ -622,6 +622,18 @@ Agent-capable operations use the same strict schema, idempotency, expected-versi
 
 ## Testing strategy
 
+ADR 0288 / RESTIC-SCANNER-1 reuses the existing sourceCalls map and shared
+1024-call cap. go_restic_source.go admits six exact imports/arity forms and
+masks sensitive calls plus enclosing/sibling argument printers. CryptoDB closes
+fact grammar; only scrypt direct integer request literals normalize to decimal
+within 0..1e9. Repository emission is per-call ordinal-bearing and v7-gated;
+classical validates full facts or exact pruned role/algorithm/parameter tuple,
+without strength/purpose inference. All new assessments stay GRAY/review.
+Source 0.100.0, schemas, dependencies and hosted guards remain unchanged.
+Independent literal ledger verifies selected source bytes before detector tuning;
+make restic-acceptance executes four real CLI runs and compares canonical
+evidence while excluding run timestamps. One final review, no nested slices.
+
 ADR 0251 adds `cryptodb/java_jca.go` closed `MessageDigest`/`SecretKeyFactory`
 selectors and `classical/java_jca.go` metadata validation. `java_factories.go`
 admits exact Java JCA/JCE imports or exact qualified names, then emits only a fixed

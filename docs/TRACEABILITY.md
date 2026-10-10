@@ -1,5 +1,15 @@
 # Architecture and delivery traceability
 
+ADR 0288 / RESTIC-SCANNER-1 → pre-tuning ledger commit 4c7a56e (SHA-256
+7db9f8ec…) + independent source inventory → exact owned Go v7 forms → six
+closed fact shapes / bounded requested KDF literals / opaque data → ordinal
+new findings → construction/request/computation/verification, GRAY/review only
+→ ordinary CLI JSON/HTML and pruned typed metadata. Native/non-cgo matches
+23/23 plus baseline 36, unchanged coverage and seven RED. CLI four-run verifier,
+negative/canary/cancellation/call-cap tests, affected race/vet, quality/parity,
+15-second new-source + private-material fuzz map to local evidence only.
+One final non-author package and CI remain; no production/hosted/action claims.
+
 ADR 0287 / explicit user scope decision → #258 final CI `38060480452` on
 `92b89353…` → protected squash `b4e64eda…` → closed groundwork development phase.
 No activation or completed C12B parent; all conditions retained as deferred.

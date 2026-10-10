@@ -16,6 +16,13 @@ type operationContext struct {
 }
 
 func inferOperation(finding model.Finding) operationContext {
+	if cryptodb.IsGoResticSourceRule(finding.RuleID) {
+		p := goResticSourceContext(finding)
+		if p.Valid {
+			return operationContext{p.Operation, p.Confidence}
+		}
+		return operationContext{model.OperationUnknown, "LOW"}
+	}
 	if finding.RuleID == cryptodb.OpenSSLRSASourceRule {
 		return openSSLRSASourceOperation(opensslRSASourceContext(finding))
 	}

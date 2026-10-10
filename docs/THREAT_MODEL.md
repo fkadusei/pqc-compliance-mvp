@@ -1,5 +1,19 @@
 # MVP Threat Model
 
+## Four-family source evidence (ADR 0288)
+
+Lookalike imports, shadows, invalid arity/ellipsis, malformed source or forged
+provenance cannot gain Go v7 rule authority. Data arguments and enclosing
+wrappers are opaque; requested direct KDF integers are bounded, never actual
+cost/key-strength proof. Constructors do not become hashing computations;
+OpenPGP calls do not select an underlying key/hash. Ordinal IDs keep same-line
+sites distinct. Shared call overflow closes coverage with bounded observations;
+cancelled scans publish no success. Exact pruned tuples reject added strength/
+key/iteration evidence; no actor or target can choose algorithms or exemptions.
+Expected locations were frozen before tuning, but authored and prior-exposed;
+the final review must not call this a fresh blind holdout or Go-wide accuracy.
+Existing C12/report-1.7/job-1.3/suppression boundaries stay closed.
+
 ## Phase closeout and fixed scanner scope (ADR 0287)
 
 Administrative phase closure cannot launder dormant groundwork into active

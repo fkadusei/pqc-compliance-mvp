@@ -231,7 +231,7 @@ func TestPinnedResticReviewProposalDoesNotDiscountTestMD5(t *testing.T) {
 	}
 	r, err := e.ScanRepository(t.Context(), engine.RepositoryRequest{Target: "../../testdata/public_repositories/restic-v0.19.0-source/repo",
 		Asset: model.Asset{ID: "restic-v0.19.0-source", Name: "restic v0.19.0 public source specimen", Type: "repository"}})
-	if err != nil || len(r.Findings) != 36 || r.Classical == nil || r.Classical.Summary[model.Red] != 7 {
+	if err != nil || len(r.Findings) != 59 || r.Classical == nil || r.Classical.Summary[model.Red] != 7 {
 		t.Fatalf("pinned source observations changed: %v", err)
 	}
 	r.SchemaVersion = "1.7.0"
@@ -241,7 +241,7 @@ func TestPinnedResticReviewProposalDoesNotDiscountTestMD5(t *testing.T) {
 	}
 	r.SourceContext = &context
 	p, err := BuildCandidate(r)
-	if err != nil || p.RedFindingCount != 7 || len(p.Entries) != 7 || p.FindingCount != 36 {
+	if err != nil || p.RedFindingCount != 7 || len(p.Entries) != 7 || p.FindingCount != 59 {
 		t.Fatalf("review proposal discounted a pinned RED finding: %+v %v", p, err)
 	}
 	for _, entry := range p.Entries {

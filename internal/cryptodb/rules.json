@@ -1,6 +1,10 @@
 {
-  "version": "1.23.0",
+  "version": "1.24.0",
   "rules": [
+    {"id":"go-scrypt-source","algorithm":"scrypt","category":"key-derivation-source","use":"kdf-request-source-observation","status":"GRAY","quantum_risk":false,"patterns":["provenance=bounded-go-scrypt-v1"]},
+    {"id":"go-poly1305-source","algorithm":"Poly1305","category":"message-authentication-source","use":"mac-source-observation","status":"GRAY","quantum_risk":false,"patterns":["provenance=bounded-go-poly1305-v1"]},
+    {"id":"go-sha256-source","algorithm":"SHA-256","category":"hash-source","use":"hash-source-observation","status":"GRAY","quantum_risk":false,"patterns":["provenance=bounded-go-sha256-v1"]},
+    {"id":"go-openpgp-source","algorithm":"OpenPGP (signature algorithm unresolved)","category":"signature-source","use":"detached-verification-source-observation","status":"GRAY","quantum_risk":false,"patterns":["provenance=bounded-go-openpgp-v1"]},
     {"id":"openssl-rsa-source","algorithm":"RSA source request (role unresolved)","category":"asymmetric-source","use":"source-request-observation","status":"GRAY","quantum_risk":false,"patterns":["provenance=bounded-openssl-rsa-v1"]},
     {"id":"javascript-webcrypto-source","algorithm":"Unresolved WebCrypto source call","category":"webcrypto-source","use":"source-request-observation","status":"GRAY","quantum_risk":false,"patterns":["provenance=bounded-webcrypto-v1"]},
     {"id":"javascript-jwt-signature","algorithm":"Unresolved JWT/JWS signature source call","category":"signature-source","use":"source-request-observation","status":"GRAY","quantum_risk":false,"patterns":["provenance=bounded-javascript-jwt-v1"]},

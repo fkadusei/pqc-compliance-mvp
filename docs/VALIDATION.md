@@ -1,5 +1,60 @@
 # Validation Record
 
+## RESTIC-SCANNER-1 four-family source implementation — 2026-10-10
+
+Prerequisite #259: final head 0ca043a9b35410141696d22ba6a5024bbfe9fbb2,
+CI 38080043750 SUCCESS; test/browser/three parser platforms passed, PR fuzz
+skipped (not passed). Live strict required test/protection and complete empty
+review/conversation lists checked; CLEAN/MERGEABLE. Protected exact-head squash
+ffe6c828546a9043690523ebd7eacc236dfc4b12, then clean synchronized main.
+
+Before tuning: independent source inventory and untuned native/non-cgo
+TestPinnedResticApplicationSourceObservations passed. Commit 4c7a56e froze the
+literal 23-site author proposal at SHA-256
+7db9f8ec4a10c6c5b1d0620fd3460a29a253d20c0aa6008cd34e1692b626ba56.
+Actual untuned CLI JSON/HTML reports were retained privately for both builds.
+Original desired SHA-256 9aaaac2801bac7ea7d31c3fd498f3a089a862a47c38cb6097f1f5feab2a7bbef
+and observed SHA-256 83d3d5d8eb6b4619a30f056898bc969c872ada2fd21c8940c2b0e4ca2a0ffce4
+remain unchanged. The 544-file licensed catalog/source is untouched.
+
+Passed locally: fixed ledger/source byte agreement; full uncached Go suite;
+affected detector/classical/repository/quality/app/CryptoDB/matrix race and vet;
+make test-scanner-quality native/non-cgo; make test-report17-parity (including
+action proposal, report and execution) in both builds; scanner allocation budget.
+Existing private-material, canary, role/assessment/schema and hosted denial
+tests run in these packages. New wrong-import/shadow/arity/ellipsis/same-line,
+opaque-wrapper, requested-literal, metadata substitution, 1024/1025 call-cap,
+actual engine/report canary and cancellation cases pass.
+
+Actual four CLI runs: both modes twice, canonical findings/coverage/posture/
+companions equal, 36 baseline preserved and 23/23 new sites matched with zero
+missing/extra gap sites. 59 findings, 27 CBOM, 544 discovered/540 scanned/four
+skipped, seven classical RED and PQC GRAY. Source-role counts 28/31, original
+18-ID checksum retained; no action discount. Private artifacts stay ignored.
+Comparison before-column is historical observed JSON, not a rerun old binary.
+Final evidence is rerun on the delivered clean head and records commit/dirty state.
+
+Bounded local fuzz (15s, two workers each): new Go facts PASS, 52,390 executions;
+private-material exclusion PASS, 84,815. No failure/corpus regression appeared.
+Go fact throughput paused after 3s while the bounded run continued; a PASS is
+bounded evidence, not exhaustive coverage or absence-of-vulnerabilities proof.
+No new scheduled target or completed new whole-CI fuzz campaign is claimed.
+
+Failures disclosed, not counted: initial metadata-inspection shell snippets used
+incorrect JSON names/syntax; the first acceptance verifier also used a nonexistent
+pqc_readiness object and failed after four successful scans. It now uses the
+actual readiness_status/standards_compliance contract and passes. Earlier app/
+action tests still pinned 36/18/18 and failed before counts were updated while
+retaining the old 18-ID digest and seven RED; reruns passed. Matrix markdown drift
+failed until the existing capabilities generator refreshed its published output.
+Nonfatal Go module-stat-cache sandbox warnings did not stop successful builds.
+
+No dependency, production custody/authority, report-schema, database or hosted
+activation changes. No frontend/browser rerun, live-provider/cloud/database
+integration, Windows runtime or production/load/HA qualification is claimed for
+this scanner-only scope. Final non-author review and final-head CI remain open.
+One review package, no nested slices; milestone checkbox stays incomplete.
+
 ## Phase closeout and fixed RESTIC-SCANNER-1 definition — 2026-10-10
 
 Live verification before merge #258: main required strict `test` check from

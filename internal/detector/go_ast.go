@@ -108,6 +108,9 @@ func newGoASTAnalyzer(source []byte) (Analyzer, bool) {
 		}
 		rule, fact := goSourceCall(call, importPaths)
 		if rule == "" {
+			rule, fact = goResticSourceCall(call, importPaths)
+		}
+		if rule == "" {
 			if fact = goCTRSourceCall(call, importPaths, ctrLinks); fact != "" {
 				rule = goCTRSourceRule
 			}
@@ -126,7 +129,7 @@ func newGoASTAnalyzer(source []byte) (Analyzer, bool) {
 			facts[line] = append(facts[line], fact)
 			return false
 		}
-		if goSourceSensitiveCall(call, importPaths) || goCTRSourceSensitiveCall(call, importPaths, ctrLinks) {
+		if goSourceSensitiveCall(call, importPaths) || goCTRSourceSensitiveCall(call, importPaths, ctrLinks) || goResticSourceSensitiveCall(call, importPaths) {
 			mask(call)
 			return false
 		}
@@ -199,6 +202,9 @@ func newGoASTAnalyzer(source []byte) (Analyzer, bool) {
 func (a *goASTAnalyzer) BudgetExceeded() bool { return a.budgetExceeded }
 
 func (a *goASTAnalyzer) DetectorForRule(line int, ruleID string) string {
+	if isGoResticSourceRule(ruleID) && len(a.sourceCalls[line][ruleID]) > 0 {
+		return "go-ast-v7"
+	}
 	if ruleID == goCTRSourceRule && len(a.sourceCalls[line][ruleID]) > 0 {
 		return "go-ast-v6"
 	}
@@ -211,6 +217,9 @@ func (a *goASTAnalyzer) DetectorForRule(line int, ruleID string) string {
 // AllowsRule bounds these Go primitive rules to verified direct package calls.
 // This is not type checking, interprocedural resolution or fallback authority.
 func (a *goASTAnalyzer) AllowsRule(line int, ruleID string) bool {
+	if isGoResticSourceRule(ruleID) {
+		return len(a.sourceCalls[line][ruleID]) > 0
+	}
 	switch ruleID {
 	case "go-rsa-signature":
 		return len(a.rsaSignatures[line]) > 0
@@ -224,6 +233,9 @@ func (a *goASTAnalyzer) AllowsRule(line int, ruleID string) bool {
 }
 
 func (a *goASTAnalyzer) RuleFacts(line int, ruleID string) ([]string, bool) {
+	if isGoResticSourceRule(ruleID) {
+		return append([]string(nil), a.sourceCalls[line][ruleID]...), true
+	}
 	switch ruleID {
 	case "go-rsa-signature":
 		return append([]string(nil), a.rsaSignatures[line]...), true

@@ -9,7 +9,10 @@
   scrypt, Poly1305, SHA-256 and OpenPGP. One delivery branch, repeatable local
   native/non-cgo JSON/HTML + before/after comparison, bounded fuzz/regression,
   one final non-author review. [Frozen acceptance checklist](docs/RESTIC_SCANNER_MILESTONE.md).
-  Planned, no detector change yet. No child slices or automatic authority work.
+  Built/local (ADR 0288): 23/23 proposed new sites, baseline 36 retained,
+  four actual CLI runs agree, seven MD5 RED/PQC GRAY unchanged. Final non-author
+  review and delivery CI pending; checkbox stays open until all finish criteria
+  pass. No child slices or automatic authority work.
 
 **Deferred/incomplete:** remaining C12B creation/selection/provenance,
 deployed-build/purpose/operator/action receipts and C4/C6/C7/C8/hosted activation

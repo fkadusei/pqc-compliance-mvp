@@ -1,5 +1,25 @@
 # Scanner quality measurements
 
+## RESTIC-SCANNER-1 implementation checkpoint (ADR 0288)
+
+One delivery branch now matches all 23 pre-tuning proposed direct API sites:
+scrypt 1, Poly1305 2, SHA-256 19, OpenPGP 1. The earlier 36 location/detector
+tuples remain; 59 total, 27 CBOM components, unchanged 544/540/four-skipped
+coverage, seven MD5 RED and PQC GRAY. Four real CLI scans (native/non-cgo twice)
+have identical canonical evidence. The original 18 test-file ID digest remains;
+ten new SHA test-file findings increase context to 28, with no purpose/action
+discount. The nineteen SHA calls are not the review's eight operation-site
+headline; two occur in backend test helpers and seven other non-test files.
+
+Frozen expected ledger commit 4c7a56e, SHA-256 7db9f8ec…; originals unchanged.
+Synthetic cases/profile results remain exact across explicitly pinned old/new
+matrix/rules metadata. Bounded source and private-material fuzz passed locally;
+no new scheduled fuzz target or fresh whole CI-campaign pass is claimed.
+`make restic-acceptance` exports only private ignored JSON/HTML and before/after
+tables. Before is the frozen historical observation checkpoint; actual fresh
+pre-tuning reports are retained separately locally. Final non-author review,
+final CI and all ecosystem/production qualification remain separate.
+
 ## Fixed next scanner milestone — RESTIC-SCANNER-1
 
 The source-context/action-authority groundwork phase is closed at merged #258

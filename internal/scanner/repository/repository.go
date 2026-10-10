@@ -357,6 +357,10 @@ func deduplicateFindings(findings []model.Finding) []model.Finding {
 
 	var out []model.Finding
 	for _, finding := range findings {
+		if cryptodb.IsGoResticSourceRule(finding.RuleID) {
+			out = append(out, finding)
+			continue
+		}
 		if finding.RuleID == cryptodb.OpenSSLRSASourceRule || finding.RuleID == cryptodb.JavaScriptJWTRule || finding.RuleID == cryptodb.JavaScriptWebCryptoRule || finding.RuleID == "java-hash-factory" || finding.RuleID == "java-secret-key-factory" || finding.RuleID == "go-rsa-signature" || finding.RuleID == cryptodb.GoRandomReadRule || finding.RuleID == cryptodb.GoConstantTimeCompareRule || finding.RuleID == cryptodb.GoCTRSourceRule || finding.RuleID == "csharp-static-mac" || finding.RuleID == "csharp-static-hash" {
 			out = append(out, finding)
 			continue
@@ -538,6 +542,12 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 			matchText += " " + strings.Join(analyzed.Facts, " ")
 		}
 		for _, rule := range s.DB.Rules {
+			if cryptodb.IsGoResticSourceRule(rule.ID) {
+				versioned, ok := analyzer.(detector.RuleDetector)
+				if !ok || ext != ".go" || versioned.DetectorForRule(line, rule.ID) != "go-ast-v7" {
+					continue
+				}
+			}
 			if rule.ID == "go-rsa-signature" && (ext != ".go" || analyzed.Detector != "go-ast-v4") {
 				continue
 			}
@@ -701,6 +711,22 @@ func (s Scanner) scanLines(ctx context.Context, root, path string, lines []strin
 					}
 					sum := sha256.Sum256([]byte(fmt.Sprintf("%s:%d:%s:%d", rel, line, rule.ID, ordinal)))
 					findings = append(findings, model.Finding{ID: fmt.Sprintf("%x", sum[:8]), RuleID: rule.ID, RuleVersion: s.DB.Version, Scanner: s.Name(), Category: rule.Category, Algorithm: "RSA", Use: use, QuantumRisk: true, Status: model.Red, Confidence: confidence, Detector: ruleLine.Detector, EvidenceKind: "code", SemanticFacts: []string{fact}, Location: model.Location{File: filepath.ToSlash(rel), Line: line}, Evidence: fact, Remediation: "Resolve actual key strength, declared signature parameters and runtime context; plan PQC migration for quantum-vulnerable RSA."})
+				}
+				continue
+			}
+			if cryptodb.IsGoResticSourceRule(rule.ID) {
+				rel, _ := filepath.Rel(root, path)
+				for ordinal, fact := range ruleLine.Facts {
+					p := cryptodb.GoResticSourceParameters(rule.ID, fact)
+					if !p.Valid || !rule.Matches(fact) {
+						continue
+					}
+					sum := sha256.Sum256([]byte(fmt.Sprintf("%s:%d:%s:%d", rel, line, rule.ID, ordinal)))
+					findings = append(findings, model.Finding{ID: fmt.Sprintf("%x", sum[:8]), RuleID: rule.ID, RuleVersion: s.DB.Version,
+						Scanner: s.Name(), Category: rule.Category, Algorithm: p.Algorithm, Use: p.Role, Status: model.Gray,
+						Confidence: "HIGH", Detector: "go-ast-v7", EvidenceKind: "code", SemanticFacts: []string{fact}, Evidence: fact,
+						Location:    model.Location{File: filepath.ToSlash(rel), Line: line},
+						Remediation: "Review actual implementation, build, purpose and runtime parameters; an API source observation is not cryptographic protection or action authority."})
 				}
 				continue
 			}

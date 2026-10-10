@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
-  "matrix_version": "1.30.0",
-  "ruleset_version": "1.23.0",
+  "matrix_version": "1.31.0",
+  "ruleset_version": "1.24.0",
   "scope": "Repository detection capabilities; not installed-build attestation or production ecosystem qualification.",
   "quality_status": "unmeasured",
   "global_limitations": [
@@ -107,7 +107,8 @@
         "direct RSA signature role, declared PKCS1v1.5/PSS and closed hash selector; no actual key/digest-input proof",
         "exact crypto/rand.Read, crypto/rand.Reader.Read and io.ReadFull(crypto/rand.Reader) source calls; no output or entropy-quality proof",
         "exact crypto/subtle.ConstantTimeCompare source call; no successful authentication proof",
-        "exact crypto/cipher.NewCTR source construction and only immediate same-local XORKeyStream linkage; mode CTR, but block algorithm, IV source and transform direction unresolved"
+        "exact crypto/cipher.NewCTR source construction and only immediate same-local XORKeyStream linkage; mode CTR, but block algorithm, IV source and transform direction unresolved",
+        "six v7 direct scrypt/Poly1305/SHA-256/OpenPGP source forms; bounded direct scrypt integer request literals only, no inferred actual cost or key strength"
       ],
       "limitations": [
         "Import basename/alias normalization is syntactic, not package type-checking.",
@@ -116,14 +117,16 @@
         "RSA signature arguments and enclosing wrapper bodies remain opaque. SignPSS options can override its declared hash; unknown options lower digest certainty. VerifyPSS ignores opts.Hash. Dot/function-value aliases, receiver crypto.Signer methods, key strength, actual digest input, salt/entropy and runtime/FIPS approval remain unproven.",
         "Go RNG/subtle v5 requires exact imports, unshadowed package names and selected direct call shapes. Arguments and enclosing wrappers are opaque; invalid arity, dot/function-value aliases, other crypto/rand or crypto/subtle APIs, io.Reader aliases, result use, entropy quality and runtime execution remain unresolved. Over 1024 selected calls fails semantic coverage.",
         "The reviewed securecookie v1.1.2 whole-tree sample has source-only RNG, constant-time comparison and immediate CTR stream linkage in both builds; MAC interface computation and conditional AES factory remain unrepresented. One small library cannot qualify Go accuracy.",
-        "CTR v6 supports exact direct NewCTR constructors and immediate same-lexical-block local XORKeyStream calls, including nested blocks. Branch/loop execution and cross-block linkage, reassignment/escape, aliases, input IV provenance, AES linkage, nonce safety, authenticated encryption and runtime direction remain unresolved. CTR is in the algorithm label; the current typed report parameter contract does not expose CTR mode."
+        "CTR v6 supports exact direct NewCTR constructors and immediate same-lexical-block local XORKeyStream calls, including nested blocks. Branch/loop execution and cross-block linkage, reassignment/escape, aliases, input IV provenance, AES linkage, nonce safety, authenticated encryption and runtime direction remain unresolved. CTR is in the algorithm label; the current typed report parameter contract does not expose CTR mode.",
+        "V7 admits only exact-import unshadowed Key, Sum/Verify, New/Sum256 and CheckArmoredDetachedSignature forms with fixed arities; arguments and wrappers are opaque except direct non-secret scrypt integer request literals bounded to 0..1e9. No constant propagation, actual KDF cost/key size, Poly1305 nonce/key correctness, hash stream-finalization, OpenPGP key/hash/signature strength, deployed build/purpose or compliance approval. New SHA constructors have UNKNOWN/LOW operation, all new calls remain GRAY/review. A shared 1024-source-call cap fails coverage on overflow.",
+        "RESTIC-SCANNER-1 measures 23 new direct API locations in one unchanged 544-file public text selection, not a whole-application 41-operation oracle, fresh blind holdout, Go-wide accuracy rate or production qualification. TLS configuration and generalized dataflow remain excluded."
       ],
       "id": "go-stdlib",
       "language": "Go",
       "extensions": [
         ".go"
       ],
-      "library": "Go standard crypto packages",
+      "library": "Go standard crypto packages and selected golang.org/x/crypto APIs",
       "api_families": [
         "rsa.GenerateKey",
         "rsa.SignPKCS1v15/VerifyPKCS1v15/SignPSS/VerifyPSS",
@@ -134,14 +137,20 @@
         "crypto/rand versus math/rand",
         "crypto/rand.Read and io.ReadFull(crypto/rand.Reader)",
         "crypto/subtle.ConstantTimeCompare",
-        "crypto/cipher.NewCTR and immediate local XORKeyStream"
+        "crypto/cipher.NewCTR and immediate local XORKeyStream",
+        "golang.org/x/crypto/scrypt.Key",
+        "golang.org/x/crypto/poly1305.Sum and Verify",
+        "crypto/sha256.New and Sum256",
+        "golang.org/x/crypto/openpgp.CheckArmoredDetachedSignature"
       ],
-      "parser": "go-ast-v4 base; go-ast-v5 for bounded crypto/rand and crypto/subtle calls; go-ast-v6 for bounded CTR source context; cgo-independent standard parser",
-      "fallback": "pattern-fallback on invalid or unavailable source; v5 RNG/subtle and v6 CTR rules require successful AST admission",
+      "parser": "go-ast-v4 base; go-ast-v5 RNG/subtle; go-ast-v6 CTR; go-ast-v7 six bounded restic-gap API forms; cgo-independent standard parser",
+      "fallback": "pattern-fallback on invalid or unavailable source; v5 RNG/subtle, v6 CTR and v7 restic-gap rules require successful AST admission",
       "source_files": [
         "internal/detector/go_ast.go",
         "internal/detector/go_source.go",
         "internal/detector/go_ctr.go",
+        "internal/detector/go_restic_source.go",
+        "internal/cryptodb/go_restic_source.go",
         "internal/detector/go_rsa.go",
         "internal/cryptodb/rules.json"
       ],
@@ -165,6 +174,14 @@
         {
           "path": "internal/detector/go_ctr_test.go",
           "symbol": "TestGoCTRImmediateLocalUseAndConstructionStayDistinct"
+        },
+        {
+          "path": "internal/detector/go_restic_source_test.go",
+          "symbol": "TestGoResticSixOwnedOpaqueForms"
+        },
+        {
+          "path": "internal/scanquality/restic_scanner_1_ledger_test.go",
+          "symbol": "TestResticScanner1FrozenSourceLedger"
         }
       ]
     },

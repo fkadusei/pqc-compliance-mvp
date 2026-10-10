@@ -10,7 +10,9 @@ Preserve safeguards and restricted evidence; no automatic nested continuation.
 (scrypt, Poly1305, SHA-256, OpenPGP) against the unchanged pinned restic selection.
 Deliver a repeatable local native/non-cgo JSON/HTML acceptance workflow,
 before/after site and coverage comparison, bounded fuzz/regression evidence,
-one final non-author review and normal CI delivery. Status: planned.
+one final non-author review and normal CI delivery. Status: built/local, final
+non-author review and delivery CI pending (ADR 0288). All 23 ledger sites match;
+36 baseline sites are preserved, with 59 findings and unchanged coverage/RED/GRAY.
 [Fixed scope, exclusions and ten finish criteria](docs/RESTIC_SCANNER_MILESTONE.md).
 No child slices; other TODOs are not silently added. Stop at this milestone's
 acceptance; ask before expanding scope or restarting deferred authorization.

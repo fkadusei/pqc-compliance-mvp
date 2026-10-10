@@ -51,7 +51,7 @@ func TestPinnedSecurecookieGoSourceObservations(t *testing.T) {
 	}
 	got := make([]site, 0, len(r.Findings))
 	for _, f := range r.Findings {
-		if f.Status != model.Gray || f.QuantumRisk || strings.Contains(f.Evidence, "PRIVATE KEY") || f.RuleVersion != "1.23.0" {
+		if f.Status != model.Gray || f.QuantumRisk || strings.Contains(f.Evidence, "PRIVATE KEY") || f.RuleVersion != "1.24.0" {
 			t.Fatal("public source observation gained unsupported posture or unsafe evidence")
 		}
 		if f.RuleID == "go-ctr-stream-source" && (f.Use != "ctr-stream-transform-source" || f.Algorithm != "CTR (block algorithm unresolved)" ||

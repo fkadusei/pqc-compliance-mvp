@@ -461,7 +461,7 @@ func TestFixedResticMilestoneAndDeferredActivation(t *testing.T) {
 	}
 	milestone := readFile(t, root, "docs/RESTIC_SCANNER_MILESTONE.md")
 	requireText(t, "docs/RESTIC_SCANNER_MILESTONE.md", milestone,
-		"implementation not started", "No child slices", "544-file",
+		"frozen before implementation", "No child slices", "544-file",
 		"scrypt", "Poly1305", "SHA-256", "OpenPGP",
 		"before tuning", "one expected source site", "one final non-author review",
 		"## Explicitly excluded / separately deferred", "not a fresh blind holdout")

@@ -1,5 +1,14 @@
 # Changelog
 
+- RESTIC-SCANNER-1 / ADR 0288: six bounded Go API forms add scrypt, Poly1305,
+  SHA-256 and OpenPGP source evidence. Go v7 labels only new rules; exact imports,
+  opaque arguments/wrappers, ordinal IDs, bounded requested KDF literals and
+  fail-closed call budget. CryptoDB 1.24.0/matrix 1.31.0/classical 1.22.0;
+  no schema/dependency/authority changes. Fixed ledger frozen before tuning:
+  23 new sites plus 36 retained = 59 findings, unchanged coverage/MD5 RED/PQC GRAY.
+  One repeatable private local acceptance command, paired CLI/report/safety/
+  resource/parity/race/fuzz evidence; final non-author review and CI pending.
+
 - ADR 0287: close the source-context/action-authority groundwork development
   phase at protected merge #258, final CI `38060480452` passed; preserve all
   unresolved activation conditions as deferred/incomplete. Define one flat

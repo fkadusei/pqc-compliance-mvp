@@ -32,6 +32,8 @@ test-scanner-quality:
 	python3 -m unittest discover -s scripts -p test_admit_scanner_restic_source.py
 	env GOCACHE=$(CURDIR)/.cache/go-build go test -count=1 ./internal/scanquality ./cmd/pqcscan-quality
 	env GOCACHE=$(CURDIR)/.cache/go-build CGO_ENABLED=0 go test -count=1 ./internal/scanquality ./cmd/pqcscan-quality
+restic-acceptance:
+	bash scripts/test-restic-scanner-1.sh
 test-report17-parity:
 	env GOCACHE=$(CURDIR)/.cache/go-build CGO_ENABLED=1 go test -count=1 ./internal/app ./internal/scanquality ./internal/sourcecontext ./internal/actionproposal ./internal/report ./internal/execution
 	env GOCACHE=$(CURDIR)/.cache/go-build CGO_ENABLED=0 go test -count=1 ./internal/app ./internal/scanquality ./internal/sourcecontext ./internal/actionproposal ./internal/report ./internal/execution

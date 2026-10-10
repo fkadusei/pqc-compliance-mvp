@@ -1,8 +1,30 @@
 # RESTIC-SCANNER-1: close the four measured source-detection gaps
 
-Approved scope: 2026-10-10. Status: **planned; implementation not started**.
+Approved scope: 2026-10-10, frozen before implementation. Status: **built and
+locally tested; final non-author review and delivery CI pending**.
 One flat milestone under PQC-052. No child slices or additional authority gates.
 [Phase closeout](adr/0287-close-context-groundwork-and-freeze-restic-milestone.md).
+[Implementation and limits](adr/0288-restic-four-family-source-evidence.md).
+
+## Current result and local acceptance command
+
+23/23 proposed API sites match in native/non-cgo scans; 36 baseline locations
+remain, giving 59 findings. Coverage remains 544/540/four skipped, seven MD5 RED
+and PQC GRAY. This is local source-regression evidence, not final review approval.
+
+From the repository root, with Go, a native Go build toolchain and Node.js installed:
+
+```sh
+make restic-acceptance
+```
+
+It builds the actual CLI twice and scans the offline pinned selection twice per
+build. A fresh private ignored directory contains four JSON/HTML report pairs,
+companions and comparison.json/comparison.html. The before table uses the frozen
+historical observations (not a rerun old binary); actual pre-tuning reports were
+also retained locally. No restic build/dependency install, cloud or source fetch.
+Do not upload these local artifacts. Final review instructions will pin the
+complete implementation head and distinguish dirty interim runs from final evidence.
 
 ## User outcome
 
@@ -119,4 +141,5 @@ A plain-language summary of what improved, what remains unknown, exact matched
 and missing/extra source sites, repeatability/coverage, test/fuzz evidence and
 the final review disposition. A passing tuned public specimen does not prove
 Go-wide accuracy, whole-repository safety, zero vulnerabilities or production
-readiness. This document fixes scope; it does not claim the detectors are built.
+readiness. The fixed scope remains unchanged; implementation and local validation
+do not complete final review, final CI or production qualification.

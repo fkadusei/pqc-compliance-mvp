@@ -1,5 +1,20 @@
 # Current project status
 
+**Active fixed milestone — RESTIC-SCANNER-1 / ADR 0288:** the four-family
+source implementation is built and locally tested on one delivery branch.
+The pre-tuning 23-site ledger matches all new locations (scrypt 1 / Poly1305 2 /
+SHA-256 19 / OpenPGP 1) in native and non-cgo. Baseline 36 locations remain:
+59 findings, 27 CBOM components, unchanged 544/540/four-skipped coverage,
+seven MD5 classical-RED and PQC GRAY. Ten new SHA test-file sites grow filename
+context to 28; 31 remain unresolved. No source label grants an exemption.
+CryptoDB 1.24.0 / matrix 1.31.0 / classical 1.22.0 version the interpretation;
+source 0.100.0 and ordinary report 1.5 are unchanged. Constructors and direct
+computations are distinct; scrypt literals are requests, not actual key/cost
+strength. No target execution, TLS scope, hosted-1.7/1.3 or C12 restart.
+`make restic-acceptance` builds both actual CLI modes, runs each twice and emits
+private local JSON/HTML comparisons. Final non-author review and delivery CI
+are still pending. Stop at this milestone; no next nested task.
+
 **Phase closed — 2026-10-10:** source-context/action-authority groundwork ends
 at merged PR #258, not at production activation. Final-head CI `38060480452`
 passed on `92b89353c93bd4bd0e332a36526819a4eabf77ba`; squash merge
@@ -10,7 +25,7 @@ Local main was synchronized cleanly. [Closeout decision](adr/0287-close-context-
 **Immediate next milestone:** `RESTIC-SCANNER-1` — one flat, fixed scanner
 milestone for scrypt, Poly1305, SHA-256 and OpenPGP source evidence in the pinned
 restic selection. [Scope and acceptance checklist](RESTIC_SCANNER_MILESTONE.md).
-It is planned, not implemented. No more nested slices. One consolidated local
+It is built/local with final review and delivery pending. No more nested slices. One consolidated local
 acceptance workflow, JSON/HTML and before/after results, regression/parity/fuzz
 evidence and one final non-author review package define the finish line.
 
@@ -507,7 +522,7 @@ milestone; activation conditions remain deferred/incomplete, never waived.
 
 **Priority decision:** `PQC-043C2B4E` remains paused. See [support matrix](SCANNER_SUPPORT_MATRIX.md) for implemented patterns and [coverage plan](SCANNER_COVERAGE_PLAN.md) for planned languages/mainframes/assets. Production configuration/source loading, live provider operations and protected-tag web publication remain open. The matrix does not change runtime coverage/posture semantics or establish accuracy measurements.
 
-This file is the canonical plain-language status summary. See [Current Architecture V152](CURRENT_ARCHITECTURE_V152.html), [Historical V151](CURRENT_ARCHITECTURE_V151.html), [Historical V150](CURRENT_ARCHITECTURE_V150.html), [Historical V149](CURRENT_ARCHITECTURE_V149.html), [Historical V148](CURRENT_ARCHITECTURE_V148.html), [Historical V147](CURRENT_ARCHITECTURE_V147.html), [Historical V146](CURRENT_ARCHITECTURE_V146.html), [Historical V145](CURRENT_ARCHITECTURE_V145.html), [Historical V144](CURRENT_ARCHITECTURE_V144.html), [Historical V143](CURRENT_ARCHITECTURE_V143.html), [Historical V142](CURRENT_ARCHITECTURE_V142.html), [Historical V141](CURRENT_ARCHITECTURE_V141.html), [Historical V140](CURRENT_ARCHITECTURE_V140.html), [Project charter](PROJECT_CHARTER.md), [Manual Production Recovery](MANUAL_PRODUCTION_RECOVERY.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V151 remain historical snapshots.
+This file is the canonical plain-language status summary. See [Current Architecture V153](CURRENT_ARCHITECTURE_V153.html), [Historical V152](CURRENT_ARCHITECTURE_V152.html), [Historical V151](CURRENT_ARCHITECTURE_V151.html), [Historical V150](CURRENT_ARCHITECTURE_V150.html), [Historical V149](CURRENT_ARCHITECTURE_V149.html), [Historical V148](CURRENT_ARCHITECTURE_V148.html), [Historical V147](CURRENT_ARCHITECTURE_V147.html), [Historical V146](CURRENT_ARCHITECTURE_V146.html), [Historical V145](CURRENT_ARCHITECTURE_V145.html), [Historical V144](CURRENT_ARCHITECTURE_V144.html), [Historical V143](CURRENT_ARCHITECTURE_V143.html), [Historical V142](CURRENT_ARCHITECTURE_V142.html), [Historical V141](CURRENT_ARCHITECTURE_V141.html), [Historical V140](CURRENT_ARCHITECTURE_V140.html), [Project charter](PROJECT_CHARTER.md), [Manual Production Recovery](MANUAL_PRODUCTION_RECOVERY.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V152 remain historical snapshots.
 
 ## Built and tested
 
