@@ -13,8 +13,12 @@ The creator-string counterexample still passes: current consistency cannot
 prove original creation or a fresh deliberate selection. Trusted identity/
 metadata writers, historical rows, durable provenance and atomic composition
 with accepted signatures/receipts remain open. Managed-local only; no external
-fallback or production qualification. Review and final required CI remain
-separate. [Current Architecture V150](CURRENT_ARCHITECTURE_V150.html) preserves
+fallback or production qualification. A frozen continuing non-author static
+decision approves exact PR #257 code head `2d9765b3…` against `5543956a…` with
+no required code correction. ADR 0285 retains AC1–AC6 and author annotations;
+the original restricted review stays unchanged and local. No reviewer-executed
+tests or second human reviewer are claimed. Final required CI/merge remain
+separate gates. [Current Architecture V150](CURRENT_ARCHITECTURE_V150.html) preserves
 V149; [developer/reviewer guide](CURRENT_MANAGED_JOB_SELECTION.md).
 
 **Previous C12B2B2B1 creation-role checkpoint:** ADR 0283 / migration 092

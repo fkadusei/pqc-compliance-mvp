@@ -8,7 +8,11 @@ freshness/shape tests, actual PostgreSQL substitutions/disposable exact-restored
 mutations/concurrent non-mutation and AST no-product-caller tripwire. No new
 migration/grant/receipt, historical provenance, approval or action. Trusted
 identity writers, creation ceremony and atomic accepted-result composition stay
-B2B2B2B2B. Both parent gates remain open; independent review/CI separate.
+B2B2B2B2B. Both parent gates remain open. Scoped continuing non-author static
+APPROVE binds PR #257 code head `2d9765b3…` / base `5543956a…` to the restricted
+decision digest in ADR 0285. AC1–AC6 stay mandatory; author annotations narrow
+source/snapshot/test descriptions without editing the frozen record. No
+reviewer-executed tests or second human reviewer. Final-head CI/merge separate.
 
 ADR 0284 → worker publish validates receiver acknowledgment and completes
 outbox cleanup → late heartbeat shutdown cannot replace committed success.

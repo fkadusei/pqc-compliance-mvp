@@ -2,6 +2,28 @@
 
 ## PQC-052B2G6C3-C12B2B2B2A current managed selection — 2026-10-10
 
+Documentation-only review follow-up: frozen continuing non-author static APPROVE
+covers exact PR #257 code head `2d9765b381fb7cbabd99407852dc57bf2a4de539`
+against `5543956a72d985ca7d48dda52eb131fb6bea7f2c` (21 files, 894 insertions).
+Restricted decision SHA-256:
+`88c3707b944f428349b62f32c8e511c6d1494ad1e934663e67fe35e65a961953`.
+No required code correction. All six activation conditions remain open in
+ADR 0285; no reviewer-executed tests/build/database or second human reviewer.
+The restricted file stays unchanged/outside Git. Author annotations qualify
+actual transaction-only reader search-path pinning, stale file/line locators,
+caller-supplied checked scope, bounds before client load (not all DB allocation),
+snapshot-only external-binding exclusion, the creator/session mismatch and
+actual positive/test-failure accounting. No runtime correction is inferred.
+At live pre-follow-up inspection, CI `38029477565` had browser and three native
+parser jobs successful, required test still running and fuzz skipped. That is
+not a whole-run pass. Final-head CI remains a separate merge gate. This follow-up
+selects governance, whitespace and complete outgoing-diff/claim inspection;
+runtime/DB/browser/fuzz reruns are omitted locally because only docs change.
+`make test-governance` and `git diff --check` passed. The complete eight-file
+documentation diff was inspected. Runtime/tests, migrations, modules, numbered
+snapshots, .env, CHAT.md, local reports and reviewer files are unchanged/excluded.
+The restricted decision digest was rechecked unchanged before publication.
+
 Change class: dormant read-only PostgreSQL/session/policy consistency boundary
 (ADR 0285), tests and documentation. This first checkpoint does NOT complete
 C12B2B2B2 or issue provenance/action scope. No product caller, migration, grant,

@@ -6,8 +6,10 @@ with DB time and complete SHA-256/SHA3-384 profile recomputation. No product
 caller, receipt, approval or action; a creator string still does not prove
 original creation. This is only the first checkpoint of the open B2B2B2 parent.
 Next B2B2B2B stages the guarded immutable creation ceremony and atomic
-authorization/signature/receipt composition. Review/CI and production remain
-separate. [ADR 0285](docs/adr/0285-non-issuing-current-managed-job-selection.md).
+authorization/signature/receipt composition. Scoped continuing non-author static
+APPROVE covers PR #257 code head `2d9765b3…`, no required code correction;
+ADR 0285 retains all six activation conditions. Final-head CI/merge and
+production remain separate. [ADR 0285](docs/adr/0285-non-issuing-current-managed-job-selection.md).
 
 **Previous: PQC-052B2G6C3-C12B2B2B1 / ADR 0283.** Current writes now use
 separate issuer/receiver principals; migration 092 denies shared-app INSERT

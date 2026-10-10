@@ -1,7 +1,7 @@
 # ADR 0285: Check current managed-local job selection without issuing authority
 
 Date: 2026-10-10
-Status: C12B2B2B2A built/local checkpoint; non-author review and required CI pending
+Status: C12B2B2B2A scoped non-author static APPROVE; final-head CI remains a separate merge gate
 
 ## Decision and scope
 
@@ -99,3 +99,52 @@ and remediation stay disabled. Migrations 087–092 and current writers are unch
 
 Production requires the retained ADR 0283 AC1–AC6 rollout/custody evidence and
 C6/C7/C8 activation controls; local success and a draft review do not close them.
+
+## Scoped non-author review and retained activation conditions
+
+The frozen 2026-10-10 continuing non-author static decision approves PR #257
+head `2d9765b381fb7cbabd99407852dc57bf2a4de539` against
+`5543956a72d985ca7d48dda52eb131fb6bea7f2c` (21 files, 894 insertions):
+**APPROVE**, no required code correction. Restricted decision SHA-256:
+`88c3707b944f428349b62f32c8e511c6d1494ad1e934663e67fe35e65a961953`.
+The frozen file stays unchanged and outside Git. The reviewer attests no patch
+authorship or prior author-answer access. This is the same continuous reviewer,
+not a second human reviewer. Only static checks were executed; no build, tests,
+database or binary was run by the reviewer. Author-recorded local evidence is
+inspected claims. Remote CI is a separate final-head gate.
+
+| Condition | Mandatory before activation/action-scope authority |
+| --- | --- |
+| AC1 | Guarded creation/selection ceremony, immutable authenticated provenance, one-use exact command and private transport authority. |
+| AC2 | Same authorized transaction for current authority and accepted-hybrid/signature/receipt revalidation; sequential calls are not composition. |
+| AC3 | Active organization policy/approval and distinct operator decision; registration/effectiveness is not assignment. |
+| AC4 | Trusted identity/metadata writer compromise, indirect-input influence and historical-row denial. |
+| AC5 | External identity/delegation, deployed-build/purpose attestation, distinct operator decision and action receipt. |
+| AC6 | C4 issuance, C6 binding conditions, C7 sequencing and C8 versioned activation. |
+
+All six remain open. Scoped approval closes none of the C12B2B2B2 parents or
+production/action gates. The five informational notes retain time precision,
+unique-principal schema assumptions, credential/revocation mapping, snapshot
+coverage (not sequences/TOAST), and the fixed freshness profile as review duties.
+
+### Author annotations against the exact pinned source
+
+These clarify the record without editing or claiming a reviewer amendment:
+
+- This reader pins search_path in its transaction, not through a new app-pool
+  factory. Creation-pool pinning in ADR 0283 is a different boundary. Actual
+  BeginTx/clock/digest sites are current_job_selection.go:58/:69/:155, not the
+  frozen locators or registry_policy.go. Scope tuples remain caller supplied
+  and checked, not a fully server-derived authenticated action scope.
+- SQL bounds precede client loading/parsing, not every possible database-side
+  allocation. Cooperative limits remain unqualified for CPU/load assurance.
+- NOT EXISTS checks the external binding visible in this snapshot, not a later
+  concurrent commit. The external-provider mutation tests the session-provider
+  denial; it is not a live concurrent administration-cutover test.
+- The forged-creator mutation changes both column and JSON to the same value.
+  It fails against the authenticated session subject, not a column/JSON mismatch.
+  The 1.1 job has two positive checks; the 1.2 job has one, not an npm retry.
+- The disclosed first fixture used SHA3-384 registry identity where SHA-256 job
+  identity was required; the legend correction was V150, not V149. Historical
+  npm-advisory material is not validation of this slice. No current fuzz claim
+  or independently executed local run is added by the review.
