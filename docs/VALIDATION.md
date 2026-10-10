@@ -1,5 +1,81 @@
 # Validation Record
 
+## PQC-052B2G6C3-C12B2B2B2A current managed selection — 2026-10-10
+
+Documentation-only review follow-up: frozen continuing non-author static APPROVE
+covers exact PR #257 code head `2d9765b381fb7cbabd99407852dc57bf2a4de539`
+against `5543956a72d985ca7d48dda52eb131fb6bea7f2c` (21 files, 894 insertions).
+Restricted decision SHA-256:
+`88c3707b944f428349b62f32c8e511c6d1494ad1e934663e67fe35e65a961953`.
+No required code correction. All six activation conditions remain open in
+ADR 0285; no reviewer-executed tests/build/database or second human reviewer.
+The restricted file stays unchanged/outside Git. Author annotations qualify
+actual transaction-only reader search-path pinning, stale file/line locators,
+caller-supplied checked scope, bounds before client load (not all DB allocation),
+snapshot-only external-binding exclusion, the creator/session mismatch and
+actual positive/test-failure accounting. No runtime correction is inferred.
+At live pre-follow-up inspection, CI `38029477565` had browser and three native
+parser jobs successful, required test still running and fuzz skipped. That is
+not a whole-run pass. Final-head CI remains a separate merge gate. This follow-up
+selects governance, whitespace and complete outgoing-diff/claim inspection;
+runtime/DB/browser/fuzz reruns are omitted locally because only docs change.
+`make test-governance` and `git diff --check` passed. The complete eight-file
+documentation diff was inspected. Runtime/tests, migrations, modules, numbered
+snapshots, .env, CHAT.md, local reports and reviewer files are unchanged/excluded.
+The restricted decision digest was rechecked unchanged before publication.
+
+Change class: dormant read-only PostgreSQL/session/policy consistency boundary
+(ADR 0285), tests and documentation. This first checkpoint does NOT complete
+C12B2B2B2 or issue provenance/action scope. No product caller, migration, grant,
+public JSON schema, listener, algorithm profile, dependency or posture change.
+
+Passed locally: focused shape/session/fixed-error and no-product-caller tests;
+uncached full `go test ./... -count=1`; `go vet ./...`; affected postgres/
+webaccess/policyprofile/governance race tests; affected non-cgo packages; native/
+non-cgo `make test-report17-parity`; `make test-governance`; whitespace checks.
+`make postgres-migrate` reports current and full `make postgres-test` passes,
+including existing dispatch, signed acceptance/replay, identity and custody.
+The final selection test passed three consecutive race-enabled PostgreSQL
+runs and one actual non-cgo PostgreSQL run after the last bounds/test additions.
+Both job 1.1 and 1.2 positives pass; seven tuple substitutions, wrong proof/
+tenant/reader, cancellation and borrowed transaction fail closed. Twenty-two
+DBA-side mutations of disposable rows are rejected and restored exactly;
+four concurrent reads and repeated checks leave full fixture snapshots unchanged.
+No original creator/provenance authentication follows: ordinary CreateJob
+without session proof can still precede a valid current consistency check.
+
+Failed attempts are not passes: the first fixture mistakenly placed the
+SHA3-384 registry identity in the existing SHA-256 job reference, and deferred
+admin close before identity cleanup left two disposable LOGINs. The test now
+recomputes/binds BOTH existing identities and keeps admin alive through cleanup.
+The exact two accounts were inventoried (only CONNECT dependencies), their
+CONNECT revoked and roles removed transactionally; no project data was deleted.
+The next fixture mutation omitted cancellation's required actor pair; it was
+corrected without changing product code/constraints. The first broad Go run
+failed only the new diagram's legend vocabulary; the required wording was
+restored and the full run passed. Some apply_patch attempts failed context
+matching with no file mutation. A nonfatal module-stat-cache sandbox warning
+did not prevent migration build or current-version verification.
+
+All test credential/session/verifier material stays inside processes; no .env
+edit, secret output/file or standing principal. Final temporary LOGIN count
+was zero. Boundaries are cooperative, not CPU/load/HA qualification. Browser/
+frontend/live provider/platform-runtime and new fuzz campaigns are omitted:
+no product wiring, public parser, dependency or OS adapter changed. Existing
+weekly/manual fuzz targets/budget are unchanged; no fuzz pass is claimed here.
+Trusted identity/metadata writers, original/historical creation, exact one-use
+private ceremony, immutable provenance and atomic accepted-signature/receipt/
+current-actor composition remain B2B2B2B2B; 1.7/1.3 and action activation remain
+closed. Independent review and final remote CI remain separate gates.
+Final full Go/vet/governance/whitespace checks passed again after source expiry
+hardening. The outgoing implementation/tests/docs were inspected; V149 and
+older snapshots, migrations 087–092, module files, .env, CHAT.md, local reports
+and restricted reviewer records remain unchanged/excluded from publication.
+
+Previous delivery verified live: #256 final CI run `38026153607` succeeded on
+`b9b032e41321db2b2f2f93d26e611a0db668c050`; squash merge is
+`5543956a72d985ca7d48dda52eb131fb6bea7f2c`. Fuzz skipped, not passed.
+
 ## PQC-052B2G6C3-C12B2B2B1 creation-role separation — 2026-10-10
 
 Documentation-only review follow-up: frozen continuing non-author static

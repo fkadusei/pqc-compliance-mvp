@@ -1,5 +1,17 @@
 # Changelog
 
+- PQC-052B2G6C3 C12B2B2B2A / ADR 0285: add a dormant read-only current
+  managed-local session/job/policy checkpoint with opaque session/CSRF proof,
+  current group/credential/revocation, exact asset/commit and complete dual
+  policy-digest verification under DB-owned time. Fixed errors, bounded reads,
+  no product caller, mutation, receipt or action authority. Local substitution/
+  revocation/restore/concurrent-read tests; original creator/provenance and
+  atomic composition remain B2B2B2B2B. Report 1.7/job 1.3 stay closed.
+  Scoped continuing non-author static APPROVE covers PR #257 code head
+  `2d9765b3…`; ADR 0285 records six open activation conditions and exact-source
+  annotations. No reviewer-executed tests, parent closure or production approval;
+  final required CI remains separate.
+
 - PQC-052B2G6C3 C12B2B2B1 / ADR 0283: remove shared-app job/result/receipt
   INSERT (table and columns), introduce restricted NOLOGIN issuer/receiver
   roles and bind current creation/dispatch/acceptance to distinct pools.

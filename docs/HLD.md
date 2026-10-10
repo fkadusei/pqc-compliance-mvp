@@ -581,6 +581,15 @@ tables and old-schema jobs still exists, so database presence alone is
 not authenticated review authority. Guarded issuance and read-time
 signature/receipt binding remain C12B2B2.
 
+ADR 0285 stages an uncalled current managed-local selection check in one
+read-only tenant snapshot. Actual session/CSRF possession, current group/account/
+credential/revocation, own job/current asset/commit and both complete policy
+digests are checked with DB time; only nil/error is returned. No immutable
+creation event, fresh approval or action scope is proved. Identity/metadata
+writers remain trusted; accepted-hybrid revalidation is a separate checkpoint,
+not atomic composition. C12B2B2B2B must supply the reviewed creation ceremony,
+durable provenance and authorized same-transaction composition before action use.
+
 ADR 0283 now supersedes those retained runtime INSERT grants. Current job
 creation/dispatch and signed acceptance use separate restricted issuer and
 receiver identities, preserving their complete serializable transactions.

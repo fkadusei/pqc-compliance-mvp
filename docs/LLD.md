@@ -1122,6 +1122,18 @@ migration 090 still permits direct old-schema job INSERT. No reader may
 promote these rows to action authority until C12B2B2 closes those paths
 and binds accepted signature, receipt, job, policy and actor state.
 
+ADR 0285 adds CheckCurrentManagedJobSelection with no product caller. It
+opens a read-only REPEATABLE READ app transaction (never a borrowed transaction),
+sets tenant/5s statement timeout/fixed search path and takes DB clock time.
+Before loading it bounds role/session text; validates actual session/CSRF,
+current managed-local group/account/credential/revocation and freshness; then
+strictly parses ≤64-KiB job JSON, matches indexed fields and current asset,
+and parses/recomputes ≤1-MiB REGISTERED organization profile with SHA-256 job
+and SHA3-384 registry identities. Only nil/fixed error; rollback ends the
+snapshot without renewal, audit or issuance. Original creation, explicit
+approval and atomic accepted-signature/receipt composition remain unproved.
+No new grants, schema, result/suppression/posture or action consumer.
+
 ADR 0283 / migration 092 now revokes retained table/column INSERT on all
 three creation tables. NewWithCreationDatabases binds separate app/issuer/
 receiver pools; current CreateJob/dispatch use issuer, AcceptResult and

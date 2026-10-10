@@ -68,6 +68,15 @@ Use the [release-validation skill](../.agents/skills/pqc-release-validation/SKIL
 
 ## Planned change-aware CI acceptance
 
+ADR 0285's uncalled current-selection reader requires actual managed-local
+password/session/group and policy-bound-job PostgreSQL evidence, wrong proof/
+tenant/reader/tuple, revocation/freshness/custody/metadata substitutions,
+exact-restored disposable mutations, concurrent non-mutation, creator-provenance
+counterexample and no-product-caller tripwire. Run it uncached in postgres-test,
+plus affected race/non-cgo, current PostgreSQL regression and Go/vet/governance
+gates. No public handler, parser format, dependency or OS adapter changes;
+browser/live-provider/new-fuzz/platform-runtime qualification is not implied.
+
 ADR 0283 changes current persistence authority: run migrations, uncached
 TestPostgresCreationAuthority and full PostgreSQL regression plus affected
 race/native/non-cgo/API builds and broader Go regression. Prove table+column
