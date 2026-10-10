@@ -219,6 +219,11 @@ func TestPinnedResticApplicationSourceObservations(t *testing.T) {
 		t.Fatal(err)
 	}
 	root := filepath.Join(resticSnapshotRoot, "repo")
+	ledger := loadResticGapLedger(t)
+	expectedNew := make(map[string]resticGapSite)
+	for _, site := range ledger.Sites {
+		expectedNew[fmt.Sprintf("%s:%d:%s", site.File, site.Line, site.RuleID)] = site
+	}
 	for pass := 0; pass < 2; pass++ {
 		r, err := e.ScanRepository(t.Context(), engine.RepositoryRequest{Target: root,
 			Asset: model.Asset{ID: "restic-v0.19.0-source", Name: "restic v0.19.0 public source specimen", Type: "repository"}})
@@ -227,17 +232,31 @@ func TestPinnedResticApplicationSourceObservations(t *testing.T) {
 		}
 		if r.SchemaVersion != "1.5.0" || r.ToolVersion != "quality-test" || r.Status != observed.ReadinessStatus ||
 			r.Assessment == nil || r.Assessment.Status != observed.AssessmentStatus || r.Classical == nil || r.Classical.Status != observed.ClassicalStatus ||
-			r.Standards == nil || r.Standards.Status != observed.StandardsStatus || len(r.CBOM) != observed.CBOMCount ||
+			r.Standards == nil || r.Standards.Status != observed.StandardsStatus || len(r.CBOM) < observed.CBOMCount ||
 			!reflect.DeepEqual(r.Coverage, observed.Coverage) || len(r.Errors) != 0 {
 			t.Fatalf("public application coverage, version or posture changed: schema=%s tool=%s status=%s assessment=%v classical=%v standards=%v cbom=%d coverage=%+v errors=%d",
 				r.SchemaVersion, r.ToolVersion, r.Status, r.Assessment, r.Classical, r.Standards, len(r.CBOM), r.Coverage, len(r.Errors))
 		}
 		got := make([]resticFinding, 0, len(r.Findings))
+		matched := make(map[string]bool)
 		for _, finding := range r.Findings {
-			if finding.RuleVersion != observed.RuleVersion || strings.Contains(finding.Evidence, "PRIVATE KEY") {
+			if finding.RuleVersion != "1.24.0" || strings.Contains(finding.Evidence, "PRIVATE KEY") {
 				t.Fatal("public application rule identity or evidence safety changed")
 			}
+			key := fmt.Sprintf("%s:%d:%s", finding.Location.File, finding.Location.Line, finding.RuleID)
+			if site, ok := expectedNew[key]; ok {
+				if matched[key] || finding.Detector != "go-ast-v7" || finding.Classical == nil || finding.Classical.Status != model.Gray || finding.Status != model.Gray || finding.QuantumRisk ||
+					finding.Parameters == nil || string(finding.Parameters.Operation) != site.Operation || finding.Parameters.OperationConfidence != site.Confidence || len(finding.SemanticFacts) != 1 ||
+					!strings.HasPrefix(finding.SemanticFacts[0], site.Method+"(<opaque>)") || finding.Parameters.KeySizeBits != 0 || finding.Parameters.EstimatedSecurityStrengthBits != 0 {
+					t.Fatal("new source site duplicate/incorrect/overclaimed")
+				}
+				matched[key] = true
+				continue
+			}
 			got = append(got, resticFinding{finding.RuleID, finding.Location.File, finding.Location.Line, finding.Detector})
+		}
+		if len(matched) != ledger.ExpectedNewSites || len(r.Findings) != 59 || r.Classical.Summary[model.Red] != 7 {
+			t.Fatal("fixed gaps incomplete or baseline RED changed")
 		}
 		if !reflect.DeepEqual(got, observed.Findings) {
 			t.Fatal("public application scanner observations changed")

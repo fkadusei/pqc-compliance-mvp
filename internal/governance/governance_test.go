@@ -454,14 +454,14 @@ func TestFixedResticMilestoneAndDeferredActivation(t *testing.T) {
 	root := repositoryRoot(t)
 	status := readFile(t, root, "docs/STATUS.md")
 	requireText(t, "docs/STATUS.md", status,
-		"**Phase closed", "**Immediate next milestone:** `RESTIC-SCANNER-1`",
+		"**Phase closed", "**Completed fixed milestone:** `RESTIC-SCANNER-1`",
 		"**Deferred, not completed:**", "No more nested slices.")
 	if strings.Contains(status, "**Immediate next slice:** `PQC-052B2G6C3-C12") {
 		t.Fatal("deferred authorization must not remain the immediate scanner queue")
 	}
 	milestone := readFile(t, root, "docs/RESTIC_SCANNER_MILESTONE.md")
 	requireText(t, "docs/RESTIC_SCANNER_MILESTONE.md", milestone,
-		"implementation not started", "No child slices", "544-file",
+		"frozen before implementation", "No child slices", "544-file",
 		"scrypt", "Poly1305", "SHA-256", "OpenPGP",
 		"before tuning", "one expected source site", "one final non-author review",
 		"## Explicitly excluded / separately deferred", "not a fresh blind holdout")
@@ -486,7 +486,7 @@ func TestStatusMatchesSourceVersionAndCurrentEdge(t *testing.T) {
 	requireText(t, "docs/STATUS.md", status,
 		"**Source version:** `"+version+"`",
 		"**Current development edge:** `PQC-052C9G`",
-		"**Immediate next milestone:** `RESTIC-SCANNER-1`",
+		"**Completed fixed milestone:** `RESTIC-SCANNER-1`",
 		"Keep `PQC-052C9H` queued",
 		"`PQC-052` is now a P0 foundation",
 		"`PQC-053` is a parallel P0 context track",

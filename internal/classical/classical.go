@@ -16,7 +16,7 @@ import (
 
 const (
 	ProfileName    = "NIST"
-	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.21.0"
+	ProfileVersion = "SP-800-131A-Rev2+FIPS-186-5/pqcscan-1.22.0"
 )
 
 type Result struct {
@@ -88,6 +88,13 @@ func extractCryptographicParameters(finding model.Finding, assessment model.Clas
 	combined := findingText(finding)
 	parameters := model.CryptographicParameters{Operation: assessment.Operation, OperationConfidence: assessment.OperationConfidence,
 		EstimatedSecurityStrengthBits: assessment.StrengthBits}
+	if cryptodb.IsGoResticSourceRule(finding.RuleID) {
+		p := goResticSourceContext(finding)
+		if p.Valid {
+			parameters.Digest = p.Digest
+		}
+		return &parameters // No key, cost, signature, purpose or runtime strength inference.
+	}
 	if finding.RuleID == cryptodb.OpenSSLRSASourceRule {
 		return &parameters // Construction and requests never establish actual key size or strength.
 	}
@@ -323,6 +330,12 @@ func assess(finding model.Finding, context EvaluationContext) (model.ClassicalAs
 	}
 
 	combined := findingText(finding)
+	if cryptodb.IsGoResticSourceRule(finding.RuleID) {
+		set(model.Gray, model.ComplianceReviewRequired,
+			"A direct Go source API is inventoried; implementation, selected build, purpose, cost/key/signature properties and runtime success remain unproven.",
+			"Go source API inventory; no cryptographic compliance approval", 0)
+		return classical, standard
+	}
 	if finding.RuleID == cryptodb.OpenSSLRSASourceRule {
 		p := opensslRSASourceContext(finding)
 		reason := "An OpenSSL RSA source call is inventoried; build selection, actual key material, key size, provider and runtime success are not established."

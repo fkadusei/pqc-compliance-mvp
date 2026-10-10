@@ -5,11 +5,16 @@
 - [x] **Close source-context/action-authority groundwork at PR #258.** Final CI
   `38060480452` passed; protected squash merge `b4e64eda…` and synchronized main.
   ADR 0287 closes this development phase, not production activation or C12B.
-- [ ] **RESTIC-SCANNER-1 — fixed restic gap milestone.** Four families only:
+- [x] **RESTIC-SCANNER-1 — fixed restic gap milestone.** Four families only:
   scrypt, Poly1305, SHA-256 and OpenPGP. One delivery branch, repeatable local
   native/non-cgo JSON/HTML + before/after comparison, bounded fuzz/regression,
   one final non-author review. [Frozen acceptance checklist](docs/RESTIC_SCANNER_MILESTONE.md).
-  Planned, no detector change yet. No child slices or automatic authority work.
+  Built/local (ADR 0288): 23/23 proposed new sites, baseline 36 retained,
+  four actual CLI runs agree, seven MD5 RED/PQC GRAY unchanged. Final complete
+  non-author APPROVE and code-head CI `38083165881` passed. This closes fixed
+  implementation/acceptance; final documentation-head CI and protected merge
+  must pass before publication to main. No new development slice or review
+  exchange, child slices or automatic authority work.
 
 **Deferred/incomplete:** remaining C12B creation/selection/provenance,
 deployed-build/purpose/operator/action receipts and C4/C6/C7/C8/hosted activation

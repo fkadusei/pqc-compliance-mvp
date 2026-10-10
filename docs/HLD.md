@@ -393,6 +393,14 @@ The reusable engine is the shared collection/report core for CLI and authenticat
 
 ## Current validation boundary
 
+RESTIC-SCANNER-1 / ADR 0288 adds exact-import Go source evidence for the four
+fixed families without a new authority service. Owned AST call → opaque closed
+fact (bounded direct requested KDF integers only) → versioned per-call finding
+→ deterministic GRAY/review and current CLI/report/CBOM. One pinned public
+selection yields 23 new locations, 36 preserved, 59 total in both builds with
+unchanged coverage and RED. Local acceptance and final review remain distinct;
+no deployed build/purpose, cryptographic strength or production qualification.
+
 ADR 0251 / C9B: exact JCA factory admission → bounded public selector / common
 SHA alias or opaque unknown → independently identified hash/KDF factory observation
 → deterministic classical failure or review → minimized report/CBOM. Weak known

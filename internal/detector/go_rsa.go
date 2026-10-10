@@ -129,7 +129,7 @@ func goOpaqueCalls(file *ast.File, imports map[string]string, ctrLinks goCTRLink
 			stack = stack[:len(stack)-1]
 			return true
 		}
-		if call, ok := n.(*ast.CallExpr); ok && (goRSASignatureMethod(call, imports) != "" || goSourceSensitiveCall(call, imports) || goCTRSourceSensitiveCall(call, imports, ctrLinks)) {
+		if call, ok := n.(*ast.CallExpr); ok && (goRSASignatureMethod(call, imports) != "" || goSourceSensitiveCall(call, imports) || goCTRSourceSensitiveCall(call, imports, ctrLinks) || goResticSourceSensitiveCall(call, imports)) {
 			for _, parent := range stack {
 				if enclosing, ok := parent.(*ast.CallExpr); ok {
 					opaque[enclosing] = true

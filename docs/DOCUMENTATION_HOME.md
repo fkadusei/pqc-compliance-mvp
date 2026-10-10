@@ -1,5 +1,13 @@
 # PQCScan documentation
 
+Current implementation (2026-10-10): [RESTIC-SCANNER-1](RESTIC_SCANNER_MILESTONE.md),
+[ADR 0288](adr/0288-restic-four-family-source-evidence.md) and
+[Architecture V153](CURRENT_ARCHITECTURE_V153.html). Four gap families are built
+and locally tested: 23 matched new sites plus 36 retained, with unchanged
+coverage/RED/GRAY. Final complete non-author APPROVE includes independent
+executions; code-head CI passed. Final documentation publication is CI/merge
+gated; no next development task or production qualification. Use `make restic-acceptance`.
+
 Current orientation (2026-10-10): [phase closeout](adr/0287-close-context-groundwork-and-freeze-restic-milestone.md),
 [fixed RESTIC-SCANNER-1 milestone](RESTIC_SCANNER_MILESTONE.md) and
 [Architecture V152](CURRENT_ARCHITECTURE_V152.html). #258 is merged; groundwork

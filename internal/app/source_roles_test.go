@@ -27,8 +27,8 @@ func TestResticCLILocalRolesDoNotChangePostureOrSignedReport(t *testing.T) {
 	}
 	var detail model.LocalSourceRoles
 	roleJSON, err := os.ReadFile(filepath.Join(output, "source-roles.json"))
-	if err != nil || json.Unmarshal(roleJSON, &detail) != nil || detail.FindingCount != 36 ||
-		detail.GoTestSourceCount != 18 || detail.UnresolvedCount != 18 || detail.Withheld != 0 || len(detail.Entries) != 36 {
+	if err != nil || json.Unmarshal(roleJSON, &detail) != nil || detail.FindingCount != 59 ||
+		detail.GoTestSourceCount != 28 || detail.UnresolvedCount != 31 || detail.Withheld != 0 || len(detail.Entries) != 59 {
 		t.Fatal("reviewed restic source-role preview changed")
 	}
 	var testMD5, runtimeMD5, debugUnresolved int
@@ -46,18 +46,33 @@ func TestResticCLILocalRolesDoNotChangePostureOrSignedReport(t *testing.T) {
 	if testMD5 != 3 || runtimeMD5 != 2 || debugUnresolved != 2 {
 		t.Fatal("test/debug/application evidence was conflated")
 	}
-	// This is an observed parity checkpoint, not an oracle for all direct
-	// crypto sites. The same pinned source selection must yield the same
-	// canonical test-source IDs under native and non-cgo parser builds.
+	// Preserve the original 18-ID checkpoint separately from ten new SHA-256
+	// test-file observations. This remains filename context, not action authority.
+	var interim model.Report
+	reportBody, err := os.ReadFile(filepath.Join(output, "report.json"))
+	if err != nil || json.Unmarshal(reportBody, &interim) != nil {
+		t.Fatal("report unavailable")
+	}
+	oldIDs := map[string]bool{}
+	for _, f := range interim.Findings {
+		if (f.RuleID == "md5" || f.RuleID == "go-crypto-rng-read") && strings.HasSuffix(f.Location.File, "_test.go") {
+			oldIDs[f.ID] = true
+		}
+	}
 	ids := make([]string, 0, detail.GoTestSourceCount)
+	var baselineIDs []string
 	for _, entry := range detail.Entries {
 		if entry.Role == model.LocalRoleGoTestSource {
 			ids = append(ids, entry.FindingID)
+			if oldIDs[entry.FindingID] {
+				baselineIDs = append(baselineIDs, entry.FindingID)
+			}
 		}
 	}
 	sort.Strings(ids)
-	idDigest := sha256.Sum256([]byte(strings.Join(ids, "\n") + "\n"))
-	if len(ids) != 18 || fmt.Sprintf("%x", idDigest) != "852abf8d6c3681bbe863213f65e64f7061ff92b393bc55c32a0be3ba81deddd6" {
+	sort.Strings(baselineIDs)
+	idDigest := sha256.Sum256([]byte(strings.Join(baselineIDs, "\n") + "\n"))
+	if len(ids) != 28 || len(baselineIDs) != 18 || fmt.Sprintf("%x", idDigest) != "852abf8d6c3681bbe863213f65e64f7061ff92b393bc55c32a0be3ba81deddd6" {
 		t.Fatal("pinned restic test-source identity checkpoint changed")
 	}
 	coverageJSON, err := os.ReadFile(filepath.Join(output, "coverage-paths.json"))
@@ -81,15 +96,15 @@ func TestResticCLILocalRolesDoNotChangePostureOrSignedReport(t *testing.T) {
 	}
 	var r model.Report
 	if json.Unmarshal(reportJSON, &r) != nil || r.Status != model.Gray || r.Classical == nil || r.Classical.Status != model.Red ||
-		r.Classical.Summary[model.Red] != 7 || len(r.Findings) != 36 || r.LocalSourceRoles != nil ||
+		r.Classical.Summary[model.Red] != 7 || len(r.Findings) != 59 || r.LocalSourceRoles != nil ||
 		!r.GeneratedAt.Equal(detail.ReportGeneratedAt) {
 		t.Fatal("source-role preview altered deterministic posture or report identity")
 	}
 	candidate := r
 	candidate.SchemaVersion = "1.7.0"
 	sourceDetails, err := sourcecontext.BuildCandidate(candidate)
-	if err != nil || sourceDetails.FindingCount != 36 || sourceDetails.GoTestSourceCount != 18 || sourceDetails.UnresolvedCount != 18 ||
-		sourceDetails.Withheld != 0 || len(sourceDetails.Entries) != 18 ||
+	if err != nil || sourceDetails.FindingCount != 59 || sourceDetails.GoTestSourceCount != 28 || sourceDetails.UnresolvedCount != 31 ||
+		sourceDetails.Withheld != 0 || len(sourceDetails.Entries) != 28 ||
 		sourceDetails.BuildSelection != model.FindingSourceContextUnverified || sourceDetails.Purpose != model.FindingSourceContextUnverified {
 		t.Fatal("receiver-first context changed reviewed restic source-role accounting")
 	}
@@ -113,7 +128,7 @@ func TestResticCLILocalRolesDoNotChangePostureOrSignedReport(t *testing.T) {
 	html, err := os.ReadFile(filepath.Join(output, "report.html"))
 	if err != nil || !bytes.Contains(html, []byte(`href="source-roles.json"`)) ||
 		!bytes.Contains(html, []byte(`href="coverage-paths.json"`)) ||
-		!bytes.Contains(html, []byte("18 Go test-source findings")) ||
+		!bytes.Contains(html, []byte("28 Go test-source findings")) ||
 		!bytes.Contains(html, []byte("This is not a policy exemption")) {
 		t.Fatal("local HTML omitted source-role scope warning")
 	}

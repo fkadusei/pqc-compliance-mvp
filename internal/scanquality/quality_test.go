@@ -108,7 +108,10 @@ func TestSyntheticCorpusBaselineAndRepeatability(t *testing.T) {
 	if err = json.Unmarshal(body, &baseline); err != nil {
 		t.Fatal(err)
 	}
-	if baseline.CorpusVersion != first.CorpusVersion || baseline.MatrixVersion != first.MatrixVersion || baseline.RulesetVersion != first.RulesetVersion || baseline.Mode != first.Mode ||
+	// Preserve the original observation files and require unchanged synthetic
+	// case/profile results across this explicit four-family ruleset migration.
+	if baseline.CorpusVersion != first.CorpusVersion || baseline.MatrixVersion != "1.30.0" || baseline.RulesetVersion != "1.23.0" ||
+		first.MatrixVersion != "1.31.0" || first.RulesetVersion != "1.24.0" || baseline.Mode != first.Mode ||
 		!reflect.DeepEqual(first.Cases, baseline.Cases) || !reflect.DeepEqual(first.Profiles, baseline.Profiles) {
 		t.Logf("versions: corpus %s/%s matrix %s/%s rules %s/%s mode %s/%s", baseline.CorpusVersion, first.CorpusVersion, baseline.MatrixVersion, first.MatrixVersion, baseline.RulesetVersion, first.RulesetVersion, baseline.Mode, first.Mode)
 		for i := range first.Cases {
