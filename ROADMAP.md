@@ -1,13 +1,21 @@
 # Roadmap
 
-**Latest: PQC-052B2G6C3-C12B2B1 / ADR 0281.** Migration 091 limits the
+**Latest: PQC-052B2G6C3-C12B2B2A / ADR 0282.** A dormant accepted-hybrid
+reader rechecks one read-only tenant snapshot, both signatures, policy,
+receipt digests and historical chronology. It issues no scope or decision.
+This is the first C12B2B2 checkpoint, NOT full guarded creation: direct
+INSERT and current actor/selection remain C12B2B2B. Review and required
+CI remain separate gates; hosted report 1.7/job 1.3 stay disabled.
+[ADR 0282](docs/adr/0282-non-issuing-accepted-hybrid-revalidation.md).
+
+**Previous: PQC-052B2G6C3-C12B2B1 / ADR 0281.** Migration 091 limits the
 runtime role to SELECT and INSERT on accepted results and receipts.
 Direct UPDATE/DELETE now fails by privilege while normal acceptance,
 dashboard reads and exact receipt replay continue. Docker-local PostgreSQL
 tests pass. Direct INSERT and old-schema job INSERT still need a guarded
 issuer/receiver boundary before stored rows can authenticate review scope.
 Scoped non-author static review approves PR #254 code head `e1e1d16…`;
-code-head CI passed, with final documentation-head CI still a merge gate.
+final-head CI run `38015029230` passed and #254 merged as `c901443…`.
 All six activation conditions remain; no production qualification follows.
 [ADR 0281](docs/adr/0281-accepted-result-runtime-write-restriction.md).
 

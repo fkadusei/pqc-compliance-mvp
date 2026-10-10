@@ -581,6 +581,15 @@ tables and old-schema jobs still exists, so database presence alone is
 not authenticated review authority. Guarded issuance and read-time
 signature/receipt binding remain C12B2B2.
 
+ADR 0282 stages C12B2B2A as an uncalled accepted-hybrid integrity check,
+not action scope. A read-only forced-RLS snapshot rechecks job, result and
+projections, receipt, closed lease, public keys and policy; both signatures
+and canonical digests are reverified and historical chronology reconstructed
+without changing stored lifecycle. It returns only nil or a fixed error.
+Direct INSERT and creator/current-actor authority remain C12B2B2B. An
+internally consistent forged creator still passes integrity checks; no action
+decision, RED discount or report-1.7 issuance follows.
+
 ADR 0274 adds a closed receiver-compatibility preflight before the API
 listens: only implemented result/report versions and exact numeric runner
 version labels are permitted. Report 1.7 in an operator environment list

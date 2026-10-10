@@ -45,6 +45,14 @@ lifecycle: effective SELECT/INSERT-only grants, direct mutation privilege
 denials, preserved row counts and successful acceptance/exact retry.
 The migration catalog test is a textual guard, not privilege evidence.
 
+ADR 0282's dormant accepted-hybrid revalidation requires unit signature,
+digest/chronology/policy/rollback denials, non-mutation and an explicit
+creator-authentication counterexample, plus the actual app-role PostgreSQL
+read-only tenant snapshot, restored disposable row mutations and existing
+hosted policy acceptance. Preserve normal exact receipt retry, and run the
+AST no-product-caller tripwire and native/non-cgo execution tests. No current
+actor, guarded INSERT, allocation/load or production claim follows.
+
 Scheduled/manual fuzz campaigns have a wall-clock limit that must include
 their summed target durations plus setup and compilation. Check each job's
 actual completion, not only successful preceding targets: skipped, timed-out

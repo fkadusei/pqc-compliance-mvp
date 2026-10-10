@@ -1,7 +1,7 @@
 # ADR 0281: Remove runtime mutation of accepted results and receipts
 
 Date: 2026-10-09
-Status: scoped non-author static approval; locally qualified grant hardening; final-head CI remains a delivery gate
+Status: scoped non-author static approval; locally qualified grant hardening; PR #254 merged after final CI
 
 ## Context
 
@@ -77,7 +77,9 @@ decision's 2–3 citation; this record corrects that citation without editing
 the frozen decision. Live GitHub state, not its incidental merge reference,
 determines delivery status. Code-head CI run `38009232205` passed `test`,
 browser and all three native-parser jobs; fuzz was skipped, not passed.
-Final documentation-head CI must pass separately before merge.
+Final documentation-head CI run `38015029230` passed on
+`ca078b70352daddc218f123cc02df74a6e2d4ca7`; #254 squash-merged as
+`c9014437b343b313f3a6f3aeb4492a409b5dc9f4` without an override.
 
 The six mandatory later activation conditions remain:
 

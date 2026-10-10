@@ -1,5 +1,51 @@
 # Validation Record
 
+## PQC-052B2G6C3-C12B2B2A non-issuing hybrid revalidation — 2026-10-09
+
+Change class: dormant execution/SQL evidence-integrity groundwork (ADR 0282),
+not a migration, issuing job, receiver behavior change, selected actor,
+action scope, posture discount or remediation. The parent C12B2B2 remains open.
+
+Passed locally: focused uncached execution mutation/policy tests; focused
+Docker PostgreSQL app-role lifecycle and hosted policy worker/API acceptance;
+`make postgres-migrate` (current, no new migration) and full `make postgres-test`;
+uncached `go test ./... -count=1`; affected-package vet; execution/postgres/
+controlplane race tests; `make test-report17-parity` in native and non-cgo;
+non-cgo postgres package tests; `make test-governance`; and whitespace checks.
+The DB tests reject twelve DBA-side alterations of disposable accepted rows,
+restore each original value and compare complete job/lease/result/receipt
+snapshots. Missing/cross-tenant/cancelled/elevated reads fail with one fixed
+error; ordinary acceptance/exact retry still pass. Policy-bound accepted
+results exercise actual registry-content recomputation and policy evaluation.
+The creator counterexample deliberately passes integrity after substituting
+`RequestedBy`: this checkpoint cannot authenticate job creation.
+
+A ten-second, two-worker run of existing `FuzzSignedResultJSON` passed with
+18 baseline seeds and only 21 executions. This is a short existing-parser
+smoke run, NOT broad revalidation fuzz or C11 campaign qualification. No
+scheduled target/budget changed. A native race run preceded the last small
+reader-role/counterexample additions; those additions passed the subsequent
+uncached suite/native/non-cgo and real PostgreSQL run. A subsequent focused
+execution/postgres race run passed, including the creator counterexample.
+
+The first compile attempt failed on the JobState/ResultOutcome type comparison;
+explicit conversion fixed it. A documentation governance run failed because a
+required C9H queue phrase was removed; restoring it passed. Neither failed run
+is counted as success. The migration build emitted a nonfatal sandbox Go
+module-stat-cache write warning; build/migration completed. Existing DB
+credentials were used internally without displaying/staging values. Module
+files unchanged; no tidy result claimed.
+
+Platform/browser/live-provider/load/CPU-allocation gates were omitted locally
+because no OS-specific adapter, product caller, listener or UI behavior changes.
+The new architecture preserves V147. Required remote CI and non-author review
+remain separate. Direct INSERT, current actor/selection authority, creation
+provenance, action transaction/receipt and activated 1.7/1.3 remain unqualified.
+
+Previous delivery verified live: #254 final CI `38015029230` passed on
+`ca078b70352daddc218f123cc02df74a6e2d4ca7` and squash merge is
+`c9014437b343b313f3a6f3aeb4492a409b5dc9f4`. Fuzz skipped, not passed.
+
 ## PQC-052B2G6C3-C12B2B1 accepted-result runtime grants — 2026-10-09
 
 Change class: additive PostgreSQL privilege migration 091 and test-only
