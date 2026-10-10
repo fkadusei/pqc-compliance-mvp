@@ -1,5 +1,20 @@
 # MVP Threat Model
 
+## C12B2B2B2A current selection checkpoint (ADR 0285)
+
+An actor string or registered profile cannot authenticate an original creation
+event. The dormant reader requires actual opaque session/CSRF possession and
+current managed-local group/account/credential/revocation in one read-only
+tenant snapshot. Wrong role/tenant/tuple, stale/expired proof, changed owner or
+profile, elevated sources and borrowed transactions fail with one closed error.
+Fixed schema bounds/digest profiles, explicit pg_temp-last lookup and no product
+caller limit confusion/disclosure. No credential verifier is selected.
+Identity/session/metadata writers still remain trusted; fabricated matching
+records or creator compromise are not defeated. Snapshot success cannot survive
+later revocation or authorize a different transaction. Historical provenance,
+one-use private command authority, immutable creation and atomic signature/
+receipt/current-actor composition remain B2B2B2B2B. No action or 1.7/1.3 activation.
+
 ## C12B2B2B1 creation-role separation (ADR 0283)
 
 Direct shared-runtime fabrication is blocked by table AND column INSERT

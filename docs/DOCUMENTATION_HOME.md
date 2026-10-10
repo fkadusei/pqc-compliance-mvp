@@ -1,5 +1,10 @@
 # PQCScan documentation
 
+Latest bounded checkpoint (2026-10-10): [current managed-local job selection](CURRENT_MANAGED_JOB_SELECTION.md)
+and [Architecture V150](CURRENT_ARCHITECTURE_V150.html). ADR 0285 adds an uncalled
+read-only consistency check, not creation provenance or action authority.
+The C12B2B2B2 parent remains open; canonical status/TODOs retain the next gates.
+
 Current project orientation (2026-10-07): [Project Atlas](project-status-site/index.html)
 summarizes the [canonical status](STATUS.md), [roadmap](../ROADMAP.md),
 watchlist and [production qualification gates](PRODUCTION_QUALIFICATION_PLAN.md).

@@ -1,5 +1,15 @@
 # Architecture and delivery traceability
 
+C12B2B2B2A / ADR 0285 → CheckCurrentManagedJobSelection → restricted
+read-only forced-RLS snapshot and DB time → opaque session/CSRF and current
+managed-local group/account/credential/revocation → exact own-job/current asset/
+commit and both recomputed policy identities → nil/fixed error only. Unit proof/
+freshness/shape tests, actual PostgreSQL substitutions/disposable exact-restored
+mutations/concurrent non-mutation and AST no-product-caller tripwire. No new
+migration/grant/receipt, historical provenance, approval or action. Trusted
+identity writers, creation ceremony and atomic accepted-result composition stay
+B2B2B2B2B. Both parent gates remain open; independent review/CI separate.
+
 ADR 0284 → worker publish validates receiver acknowledgment and completes
 outbox cleanup → late heartbeat shutdown cannot replace committed success.
 Channel-coordinated positive/rejected/wrong-receipt cases and the real local
