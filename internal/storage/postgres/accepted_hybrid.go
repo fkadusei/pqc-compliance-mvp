@@ -28,25 +28,17 @@ func (s *Store) CheckAcceptedHybridResult(ctx context.Context, org, jobID string
 		execution.ValidateCurrentCompatibility(compatibility) != nil {
 		return ErrAcceptedResultUnavailable
 	}
-	bounded, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	tx, err := s.db.BeginTx(bounded, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
-	if err != nil {
+	if err := s.withReadOnlyReviewSnapshot(ctx, org, func(bounded context.Context, tx *sql.Tx, readAt time.Time) error {
+		return checkAcceptedHybridSnapshot(bounded, tx, org, jobID, compatibility, readAt)
+	}); err != nil {
 		return ErrAcceptedResultUnavailable
 	}
-	defer tx.Rollback()
-	if _, err := tx.ExecContext(bounded, `SELECT set_config('app.organization_id',$1,true),set_config('statement_timeout','5000',true)`, org); err != nil {
-		return ErrAcceptedResultUnavailable
-	}
-	var readAt time.Time
-	var restricted bool
-	if err := tx.QueryRowContext(bounded, `SELECT clock_timestamp(),
-		current_user='pqcscan_app' AND current_setting('row_security')='on'
-		AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolinherit
-		FROM pg_roles WHERE rolname=current_user`).Scan(&readAt, &restricted); err != nil || !restricted {
-		return ErrAcceptedResultUnavailable
-	}
-	readAt = readAt.UTC()
+	return nil
+}
+
+// Historical integrity semantics are unchanged. No nested transaction/clock.
+func checkAcceptedHybridSnapshot(bounded context.Context, tx *sql.Tx, org, jobID string,
+	compatibility execution.CompatibilityPolicy, readAt time.Time) error {
 	var jobBody []byte
 	var state execution.JobState
 	var schema, assetID, requestedBy string

@@ -1122,7 +1122,16 @@ migration 090 still permits direct old-schema job INSERT. No reader may
 promote these rows to action authority until C12B2B2 closes those paths
 and binds accepted signature, receipt, job, policy and actor state.
 
-ADR 0285 adds CheckCurrentManagedJobSelection with no product caller. It
+ADR 0286 adds CheckManagedAcceptedReview over private data-validation cores.
+withReadOnlyReviewSnapshot owns one read-only REPEATABLE READ transaction,
+tenant/5s statement timeout/fixed search path, source role/expiry/creation-grant
+denial and a materialized DB-clock observation. Both cores receive the same
+context, transaction and UTC instant; no nested wrapper call or commit. Existing
+body/projection/signature/policy bounds and historical revocation semantics
+remain. The original accepted wrapper now has the stricter source profile;
+normal acceptance/replay is unchanged. Nil/fixed error only, no reusable grant.
+
+Historically, ADR 0285 adds CheckCurrentManagedJobSelection with no product caller. It
 opens a read-only REPEATABLE READ app transaction (never a borrowed transaction),
 sets tenant/5s statement timeout/fixed search path and takes DB clock time.
 Before loading it bounds role/session text; validates actual session/CSRF,

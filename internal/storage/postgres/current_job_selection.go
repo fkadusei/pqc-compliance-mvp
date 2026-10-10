@@ -53,32 +53,17 @@ func (s *Store) CheckCurrentManagedJobSelection(ctx context.Context, org string,
 	if _, err := webaccess.DigestOpaque(csrf, webaccess.PurposeCSRF); err != nil {
 		return ErrCurrentJobSelectionUnavailable
 	}
-	bounded, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	tx, err := s.db.BeginTx(bounded, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
-	if err != nil {
+	if err := s.withReadOnlyReviewSnapshot(ctx, org, func(bounded context.Context, tx *sql.Tx, now time.Time) error {
+		return checkCurrentManagedSelectionSnapshot(bounded, tx, org, key, csrf, selection, now)
+	}); err != nil {
 		return ErrCurrentJobSelectionUnavailable
 	}
-	defer tx.Rollback()
-	if _, err := tx.ExecContext(bounded, `SELECT set_config('app.organization_id',$1,true),
-		set_config('statement_timeout','5000',true),set_config('search_path','pg_catalog, public, pg_temp',true)`, org); err != nil {
-		return ErrCurrentJobSelectionUnavailable
-	}
-	var now time.Time
-	var restricted bool
-	if err := tx.QueryRowContext(bounded, `SELECT clock_timestamp(),
-		current_user='pqcscan_app' AND session_user=current_user AND current_setting('row_security')='on'
-		AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolinherit
-		AND (rolvaliduntil IS NULL OR rolvaliduntil>clock_timestamp())
-		AND NOT pg_has_role(current_user,'pqcscan_job_issuer','MEMBER')
-		AND NOT pg_has_role(current_user,'pqcscan_result_receiver','MEMBER')
-		AND NOT has_any_column_privilege(current_user,'public.scan_jobs','INSERT')
-		AND NOT has_any_column_privilege(current_user,'public.scan_results','INSERT')
-		AND NOT has_any_column_privilege(current_user,'public.result_receipts','INSERT')
-		FROM pg_roles WHERE rolname=current_user`).Scan(&now, &restricted); err != nil || !restricted {
-		return ErrCurrentJobSelectionUnavailable
-	}
-	now = now.UTC()
+	return nil
+}
+
+// Same validated snapshot core for standalone and composed dormant readers.
+func checkCurrentManagedSelectionSnapshot(bounded context.Context, tx *sql.Tx, org string, key webaccess.CorrelationDigest,
+	csrf webaccess.OpaqueValue, selection CurrentJobSelection, now time.Time) error {
 	// Bound the existing session loader before allocating any text/role JSON.
 	var sessionBounded bool
 	if err := tx.QueryRowContext(bounded, `SELECT octet_length(roles_json::text)<=1024

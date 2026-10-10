@@ -1,5 +1,20 @@
 # MVP Threat Model
 
+## C12B2B2B2B1 shared review snapshot (ADR 0286)
+
+Sequential current-authority and accepted-integrity reads can mix committed
+views. Dormant composition uses one restricted read-only tenant transaction and
+DB instant for unchanged private cores. Wrong sources/borrowed contexts close;
+explicit pg_temp-last lookup, expiry/grant checks, bounded loads and fixed errors
+remain. A committed receipt change between cores leaves this view coherent but
+denies a fresh view. Read consistency cannot grant authority after return or
+protect a separate writer; source identity/metadata/creator compromise and old
+rows still lack provenance. Later key revocation preserves historical integrity,
+not current eligibility. The 48-MiB accepted JSON buffers plus copies/extra loads
+and cooperative five-second total context are not heap/CPU/load qualification.
+No product caller or action/receipt/1.7/1.3 enablement. Authorized-write ceremony,
+active policy/approval and immutable provenance remain B2B2B2B2B2.
+
 ## C12B2B2B2A current selection checkpoint (ADR 0285)
 
 An actor string or registered profile cannot authenticate an original creation
