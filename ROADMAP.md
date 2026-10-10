@@ -1,6 +1,14 @@
 # Roadmap
 
-**Latest: PQC-052B2G6C3-C12B2A / ADR 0280.** A dormant registry-policy
+**Latest: PQC-052B2G6C3-C12B2B1 / ADR 0281.** Migration 091 limits the
+runtime role to SELECT and INSERT on accepted results and receipts.
+Direct UPDATE/DELETE now fails by privilege while normal acceptance,
+dashboard reads and exact receipt replay continue. Docker-local PostgreSQL
+tests pass. Direct INSERT and old-schema job INSERT still need a guarded
+issuer/receiver boundary before stored rows can authenticate review scope.
+[ADR 0281](docs/adr/0281-accepted-result-runtime-write-restriction.md).
+
+**Previous: PQC-052B2G6C3-C12B2A / ADR 0280.** A dormant registry-policy
 resolver now rechecks the complete registered organization profile: exact
 tenant/issuer/ID/version/digest, actual profile bytes and effective
 window. Cloud-free tests and a disposable PostgreSQL forced-RLS read pass.
@@ -8,7 +16,7 @@ The selection actor is synthetic, not authenticated; no production-action
 decision, RED discount, report-1.7 acceptance or job-1.3 issuance is
 enabled. A continuing non-author static review approved exact PR #253
 code head `e9f2fcd…` with no required correction; required CI passed on
-that head and fresh review-record CI remains. C12B2B must derive selection
+the final head and #253 merged. C12B2B must derive selection
 and scope from server-owned authority; deployed-build/purpose proof and
 immutable receipts remain.
 [ADR 0280](docs/adr/0280-non-issuing-registered-action-policy-recheck.md).

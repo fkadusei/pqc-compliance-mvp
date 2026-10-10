@@ -1,5 +1,13 @@
 # Architecture and delivery traceability
 
+PQC-052B2G6C3 C12B2B1 / ADR 0281 → migration 091 replaces runtime
+result/receipt grants with SELECT/INSERT only → PostgreSQL integration
+checks effective privileges, four SQLSTATE 42501 mutation denials, one
+preserved result/receipt and successful normal acceptance/exact retry.
+The full local PostgreSQL regression passes. Direct INSERT, privileged
+maintenance and old-schema job creation remain outside this guarantee;
+C12B2B2 must prove guarded provenance before action-review scope issuance.
+
 PQC-052B2G6C3 C12B2A / ADR 0280 → existing forced-RLS
 `Store.GetPolicyProfile` registry contract plus a separate unimplemented
 governed selection source → dormant `RegistryPolicyResolver` in
@@ -10,7 +18,7 @@ adapter check and the disposable PostgreSQL lifecycle's real registry
 read/cross-tenant/substituted-digest subtest provide bounded evidence.
 The hash-pinned continuing non-author static decision approved exact PR
 #253 code head `e9f2fcd…`; the reviewer ran no tests. Required CI passed
-on that head; fresh review-record CI is separate. No product caller,
+on the final head and #253 merged. No product caller,
 authenticated selector, selected-build/purpose proof,
 receipt, posture or action authority exists; C12B2B and other activation
 gates remain.

@@ -1,5 +1,12 @@
 # Changelog
 
+- PQC-052B2G6C3 C12B2B1 / ADR 0281: migration 091 removes runtime
+  UPDATE, DELETE and other unnecessary privileges from accepted results
+  and receipts, retaining SELECT/INSERT for current acceptance and replay.
+  Four direct tenant-scoped mutations fail SQLSTATE 42501; accepted rows
+  and normal hybrid acceptance/retry remain intact in local PostgreSQL.
+  Direct INSERT and authenticated review-scope issuance remain open.
+
 - PQC-052B2G6C3 C12B2A / ADR 0280: add an uncalled, non-issuing
   registered-policy resolver that reloads exact tenant policy content,
   recomputes its digest and checks organization issuer, state, chronology
@@ -8,7 +15,7 @@
   Policy selection remains synthetic, and no build/purpose/receipt or
   production-action authority is enabled. A continuing non-author static
   review approved exact PR #253 code head `e9f2fcd…`; required CI passed
-  on that head and fresh review-record CI remains a merge gate.
+  on the final head and #253 merged.
 
 - PQC-052B2G6C3 C12B1 / ADR 0279: stage an uncalled, non-issuing
   consistency preflight for future selected-build, per-finding-purpose and

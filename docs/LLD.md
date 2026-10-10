@@ -1108,6 +1108,20 @@ sources fail with one fixed error. The existing PostgreSQL lifecycle uses
 the real registry reader but a synthetic selection source; no product
 caller, action output or report-1.7 issuer is added.
 
+ADR 0281 / migration 091 revokes all `pqcscan_app` grants on
+`scan_results` and `result_receipts`, then grants SELECT and INSERT only.
+The existing `Store.AcceptResult` and `Store.AcceptHybridResult` INSERT
+transactions and exact receipt SELECT remain unchanged. After one real
+hybrid acceptance, the PostgreSQL integration lifecycle asserts the app
+role's effective SELECT/INSERT grants, denies UPDATE/DELETE/TRUNCATE/
+REFERENCES/TRIGGER, and attempts direct no-op UPDATE and DELETE on each
+table under tenant RLS. All four fail SQLSTATE 42501; both row counts
+remain one and exact duplicate acceptance still succeeds. This is
+runtime-role immutability only: the role can still directly INSERT, and
+migration 090 still permits direct old-schema job INSERT. No reader may
+promote these rows to action authority until C12B2B2 closes those paths
+and binds accepted signature, receipt, job, policy and actor state.
+
 Report 1.7 has no producer, issuing job/lease capability or hosted result acceptance;
 `execution.ValidateResult` explicitly denies it even if standalone report
 validation succeeds. A later guarded rollout must bind it into hybrid

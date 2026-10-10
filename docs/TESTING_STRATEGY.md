@@ -40,6 +40,10 @@ cloud-free profile-content tests run in that parity gate; a focused
 `TestPostgresControlPlaneLifecycle` subtest must also prove the actual
 forced-RLS registry reader and cross-tenant/digest denial. The selection
 source there is synthetic, not authenticated policy authority.
+ADR 0281's result/receipt grant change requires the real PostgreSQL
+lifecycle: effective SELECT/INSERT-only grants, direct mutation privilege
+denials, preserved row counts and successful acceptance/exact retry.
+The migration catalog test is a textual guard, not privilege evidence.
 
 Scheduled/manual fuzz campaigns have a wall-clock limit that must include
 their summed target durations plus setup and compilation. Check each job's

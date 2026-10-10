@@ -622,6 +622,7 @@ func TestPostgresControlPlaneLifecycle(t *testing.T) {
 		t.Fatalf("unexpected acceptance: %+v", decision)
 	}
 	assertJobPersistence(t, ctx, appDB, organizationID, job.JobID, execution.JobCompleted, false, 1)
+	assertAcceptedResultRuntimeWriteDenied(t, ctx, appDB, organizationID, job.JobID)
 
 	retry, err := store.AcceptHybridResult(ctx, organizationID, submission, inputTime.Add(20*time.Minute), compatibility)
 	if err != nil {
@@ -960,6 +961,67 @@ func integrationPolicyProfile(organizationID string, now time.Time) policyprofil
 			Selector:    policyprofile.Selector{CryptoRules: []string{"rsa"}, Operations: []model.CryptoOperation{model.OperationSigning}},
 			Requirement: policyprofile.Requirement{Kind: policyprofile.RequirementMinimumKeyBits, Minimum: 3072}, Violation: model.ComplianceDisallowed,
 		}},
+	}
+}
+
+func assertAcceptedResultRuntimeWriteDenied(t *testing.T, ctx context.Context, db *sql.DB, organizationID, jobID string) {
+	t.Helper()
+	for _, table := range []string{"public.scan_results", "public.result_receipts"} {
+		var user string
+		var canSelect, canInsert, canUpdate, canDelete, canTruncate, canReferences, canTrigger, canColumnUpdate, canColumnReferences bool
+		err := db.QueryRowContext(ctx, `SELECT current_user,
+			has_table_privilege(current_user,$1::text,'SELECT'),
+			has_table_privilege(current_user,$1::text,'INSERT'),
+			has_table_privilege(current_user,$1::text,'UPDATE'),
+			has_table_privilege(current_user,$1::text,'DELETE'),
+			has_table_privilege(current_user,$1::text,'TRUNCATE'),
+			has_table_privilege(current_user,$1::text,'REFERENCES'),
+			has_table_privilege(current_user,$1::text,'TRIGGER'),
+			has_any_column_privilege(current_user,$1::text,'UPDATE'),
+			has_any_column_privilege(current_user,$1::text,'REFERENCES')`, table).Scan(
+			&user, &canSelect, &canInsert, &canUpdate, &canDelete, &canTruncate, &canReferences, &canTrigger, &canColumnUpdate, &canColumnReferences)
+		if err != nil || user != "pqcscan_app" || !canSelect || !canInsert || canUpdate || canDelete || canTruncate || canReferences || canTrigger || canColumnUpdate || canColumnReferences {
+			t.Fatalf("runtime result grants for %s: user=%q select=%t insert=%t update=%t delete=%t truncate=%t references=%t trigger=%t column_update=%t column_references=%t error=%v",
+				table, user, canSelect, canInsert, canUpdate, canDelete, canTruncate, canReferences, canTrigger, canColumnUpdate, canColumnReferences, err)
+		}
+	}
+	for _, mutation := range []struct {
+		name  string
+		query string
+	}{
+		{"scan_results_update", `UPDATE scan_results SET envelope_digest=envelope_digest WHERE organization_id=$1 AND job_id=$2`},
+		{"scan_results_delete", `DELETE FROM scan_results WHERE organization_id=$1 AND job_id=$2`},
+		{"result_receipts_update", `UPDATE result_receipts SET submission_digest=submission_digest WHERE organization_id=$1 AND job_id=$2`},
+		{"result_receipts_delete", `DELETE FROM result_receipts WHERE organization_id=$1 AND job_id=$2`},
+	} {
+		t.Run(mutation.name, func(t *testing.T) {
+			tx, err := db.BeginTx(ctx, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer tx.Rollback()
+			if _, err := tx.ExecContext(ctx, `SELECT set_config('app.organization_id',$1,true)`, organizationID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := tx.ExecContext(ctx, mutation.query, organizationID, jobID); !hasSQLState(err, "42501") {
+				t.Fatalf("runtime result mutation must fail by privilege, got %v", err)
+			}
+		})
+	}
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `SELECT set_config('app.organization_id',$1,true)`, organizationID); err != nil {
+		t.Fatal(err)
+	}
+	for _, table := range []string{"scan_results", "result_receipts"} {
+		var count int
+		query := `SELECT count(*) FROM ` + table + ` WHERE organization_id=$1 AND job_id=$2`
+		if err := tx.QueryRowContext(ctx, query, organizationID, jobID).Scan(&count); err != nil || count != 1 {
+			t.Fatalf("accepted %s identity changed after denied writes: count=%d error=%v", table, count, err)
+		}
 	}
 }
 

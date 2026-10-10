@@ -571,6 +571,16 @@ source in this slice. No accepted result, job issuer, decision or action
 count consumes it. Authenticated selection and server-owned accepted-result
 scope are the next trust boundary, not a consequence of registry presence.
 
+ADR 0281 narrows the existing accepted-result persistence boundary before
+any action-review scope reader is built. The runtime role still inserts a
+result and exact receipt atomically, but can no longer update, delete,
+truncate or trigger either table; SELECT remains for receipt replay and
+dashboard reads. Real PostgreSQL proves direct tenant-scoped mutation
+denial and unchanged hybrid acceptance. Direct runtime INSERT of both
+tables and old-schema jobs still exists, so database presence alone is
+not authenticated review authority. Guarded issuance and read-time
+signature/receipt binding remain C12B2B2.
+
 ADR 0274 adds a closed receiver-compatibility preflight before the API
 listens: only implemented result/report versions and exact numeric runner
 version labels are permitted. Report 1.7 in an operator environment list
