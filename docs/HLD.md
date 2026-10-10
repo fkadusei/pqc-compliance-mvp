@@ -581,7 +581,15 @@ tables and old-schema jobs still exists, so database presence alone is
 not authenticated review authority. Guarded issuance and read-time
 signature/receipt binding remain C12B2B2.
 
-ADR 0285 stages an uncalled current managed-local selection check in one
+ADR 0286 composes the two dormant data checks in one restricted read-only
+tenant transaction and DB instant. Private unchanged cores, not sequential
+wrapper calls, bind current selection and the same accepted hybrid evidence.
+Only nil/error: snapshot consistency is not original creation, current key
+eligibility or an authorized write/commit barrier. The one-use private ceremony,
+immutable provenance and scope/receipt authority remain C12B2B2B2B2. Normal
+issuance/acceptance/retry is unchanged; no product consumer or activation.
+
+Historically, ADR 0285 stages an uncalled current managed-local selection check in one
 read-only tenant snapshot. Actual session/CSRF possession, current group/account/
 credential/revocation, own job/current asset/commit and both complete policy
 digests are checked with DB time; only nil/error is returned. No immutable

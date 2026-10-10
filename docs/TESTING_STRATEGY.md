@@ -68,6 +68,15 @@ Use the [release-validation skill](../.agents/skills/pqc-release-validation/SKIL
 
 ## Planned change-aware CI acceptance
 
+ADR 0286's shared review reader requires equivalence of extracted core bodies,
+AST one-snapshot/no-consumer checks, actual managed-local plus policy-bound hybrid
+acceptance, signature/projection/receipt/credential substitutions, exact restored
+state, compatibility rollback with intact ordinary retry, historical key
+revocation, controlled commit between cores and concurrent non-mutation. Run the
+new lifecycle uncached plus standalone regressions/full PostgreSQL, affected
+race/non-cgo and Go/vet/governance. No new public parser, dependency, OS adapter
+or product route; browser/live provider/fuzz campaign qualification is separate.
+
 ADR 0285's uncalled current-selection reader requires actual managed-local
 password/session/group and policy-bound-job PostgreSQL evidence, wrong proof/
 tenant/reader/tuple, revocation/freshness/custody/metadata substitutions,

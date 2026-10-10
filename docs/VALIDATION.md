@@ -1,5 +1,69 @@
 # Validation Record
 
+## PQC-052B2G6C3-C12B2B2B2B1 shared managed review — 2026-10-10
+
+Change class: dormant read-only PostgreSQL snapshot composition and shared
+source hardening (ADR 0286), tests/documentation. No product caller, authorized
+writer, one-use ceremony, provenance/scope/action receipt, schema, migration,
+grant, dependency, signature format or posture change. Parent remains open.
+
+Passed locally: focused wrapper-proof/AST wiring/no-consumer tests; uncached
+full `go test ./... -count=1`; `go vet ./...`; postgres/execution/governance
+race tests; affected non-cgo packages; native/non-cgo `make test-report17-parity`;
+`make test-governance`; whitespace checks. `make postgres-migrate` reports
+current; full `make postgres-test` passes, including old standalone data
+mutations, current selection, dispatch, real policy-bound acceptance/retry,
+identity and custody. New composed lifecycle runs uncached. It passed three
+consecutive race-enabled PostgreSQL runs and one actual non-cgo PostgreSQL run.
+Temporary LOGIN count was zero after the final loop.
+
+The new actual fixture joins managed-local password authentication/group state,
+policy-bound job, public-key registration, lease, both hybrid signatures and
+atomic acceptance. Missing accepted result, wrong tuple/proof/tenant/reader,
+six evidence mutations, compatibility rollback and credential rotation deny;
+ordinary exact receipt retry remains AcceptanceDuplicate. Later key revocation
+preserves historical integrity only. Thirteen-table before/after snapshots
+compare unchanged/restored, including four concurrent reads. A committed
+disposable receipt mutation BETWEEN the private cores preserves the first
+snapshot and is rejected by a fresh exported call. This tests the shared helper/
+cores; exported wiring is independently pinned by AST, not a product test hook.
+Snapshot success still cannot prove original creator, policy activation,
+current signing-key eligibility, deliberate approval or authority after return.
+
+Read-only code comparison against base `6e8e3628ebd921714111e6ace285fd2df1e12997`
+confirmed the two extracted data-validation suffixes byte-identical. Digests
+and selection markers are recorded in ADR 0286. This is scoped local comparison,
+not an independent equivalence or production claim. The accepted standalone
+source wrapper is intentionally stricter: session_user/expiry/membership/
+INSERT/borrowed-context checks and fixed search path now match the common profile.
+
+The first new fixture policy evaluation failed because a 1.4 report was relabeled
+1.5 without its required assessment/full summary. The fixture now derives those
+with the real deterministic policy functions; product validation was not weakened.
+That failed run is not a pass. A nonfatal module-stat-cache sandbox warning did
+not prevent the migration build/current-state check. Test credentials, signing
+material and row snapshots remain internal, never output or saved as reports.
+No .env edit, standing principal or production/provider operation occurred.
+
+New public/parser/platform/browser/live-provider/fuzz/load/HA/heap gates are
+omitted because no product route, wire format, dependency or OS adapter changes.
+Shared five-second context and inherited field ceilings are cooperative, not
+total allocation/CPU qualification; accepted projections can total 48 MiB before
+copies/extra loads. Existing scheduled/manual fuzz budget is unchanged; no new
+fuzz-campaign pass is claimed. Current server-owned ceremony/approval authority,
+immutable creation, trusted-writer/indirect-input/historical treatment and
+authorized write composition remain next. Report 1.7/job 1.3/action stay closed.
+Independent review and final remote CI are separate pending gates.
+Final post-test-addition runs repeated the composed PostgreSQL lifecycle three
+times under race and once under non-cgo; all passed and temporary LOGIN count
+was zero. Complete outgoing source/test/doc changes were inspected. Migrations,
+modules, V150/earlier diagrams, .env, CHAT.md, reports and reviewer records remain
+unchanged/excluded. Governance and whitespace passed after documentation updates.
+
+Previous delivery verified live: #257 final CI `38030496578` succeeded on
+`e9f2e3a3ab44f9bc89152550e06c1c8834218f3d`; squash merge is
+`6e8e3628ebd921714111e6ace285fd2df1e12997`. Fuzz skipped, not passed.
+
 ## PQC-052B2G6C3-C12B2B2B2A current managed selection — 2026-10-10
 
 Documentation-only review follow-up: frozen continuing non-author static APPROVE

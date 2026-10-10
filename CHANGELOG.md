@@ -1,5 +1,13 @@
 # Changelog
 
+- PQC-052B2G6C3 C12B2B2B2B1 / ADR 0286: compose unchanged managed-local
+  selection and accepted hybrid data checks in one restricted read-only
+  snapshot/DB instant. Harden dormant standalone accepted-reader source
+  admission; preserve normal signed acceptance/retry. Controlled receipt
+  interleaving, signature/canary/policy/credential/revocation and concurrent
+  non-mutation tests; AST single-snapshot/no-product-caller gates. No creation,
+  scope, receipt, approval, action or 1.7/1.3 enablement; parent ceremony open.
+
 - PQC-052B2G6C3 C12B2B2B2A / ADR 0285: add a dormant read-only current
   managed-local session/job/policy checkpoint with opaque session/CSRF proof,
   current group/credential/revocation, exact asset/commit and complete dual

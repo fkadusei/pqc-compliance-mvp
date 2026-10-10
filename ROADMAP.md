@@ -1,6 +1,15 @@
 # Roadmap
 
-**Latest: PQC-052B2G6C3-C12B2B2B2A / ADR 0285.** A real managed-local
+**Latest: PQC-052B2G6C3-C12B2B2B2B1 / ADR 0286.** Current managed-local
+selection and accepted hybrid integrity share one restricted read-only view and
+DB instant. Data-validation cores are unchanged; no product caller, write,
+scope/receipt or approval. Interleaving evidence proves consistent views, not
+authority after return or original provenance. The parent remains open; B2
+must provide the one-use private ceremony and immutable authenticated creation
+before authorized write composition. Review/CI and production remain separate.
+[ADR 0286](docs/adr/0286-non-issuing-atomic-managed-review-snapshot.md).
+
+**Previous: PQC-052B2G6C3-C12B2B2B2A / ADR 0285.** A real managed-local
 session/CSRF and current job/asset/policy check runs in one read-only snapshot,
 with DB time and complete SHA-256/SHA3-384 profile recomputation. No product
 caller, receipt, approval or action; a creator string still does not prove
