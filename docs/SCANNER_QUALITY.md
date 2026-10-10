@@ -20,6 +20,15 @@ tables. Before is the frozen historical observation checkpoint; actual fresh
 pre-tuning reports are retained separately locally. Final non-author review,
 final CI and all ecosystem/production qualification remain separate.
 
+Final scoped APPROVE (2026-10-10) independently reproduced the 23-site source
+ledger and actual four CLI runs on clean eeca5be…, including matching the
+author's 59-ID set and pre-tuning baseline. Reviewer executed full Go/race/vet,
+targeted safety tests and bounded source fuzz (305,389 reported executions).
+No required corrections; informational CBOM-floor/dual-confidence/parser/head
+notes are retained in ADR 0288. Same continuing reviewer, no second human or
+fresh blind holdout. Code-head CI 38083165881 passed; skipped PR fuzz is not a
+campaign pass. Final documentation publication still needs its own CI gate.
+
 ## Fixed next scanner milestone — RESTIC-SCANNER-1
 
 The source-context/action-authority groundwork phase is closed at merged #258

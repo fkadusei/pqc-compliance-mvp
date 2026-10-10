@@ -7,7 +7,9 @@
   no schema/dependency/authority changes. Fixed ledger frozen before tuning:
   23 new sites plus 36 retained = 59 findings, unchanged coverage/MD5 RED/PQC GRAY.
   One repeatable private local acceptance command, paired CLI/report/safety/
-  resource/parity/race/fuzz evidence; final non-author review and CI pending.
+  resource/parity/race/fuzz evidence; final complete non-author APPROVE and
+  code-head CI `38083165881` passed. Documentation-only completion record;
+  final publication CI/merge gated, no nested continuation or production claim.
 
 - ADR 0287: close the source-context/action-authority groundwork development
   phase at protected merge #258, final CI `38060480452` passed; preserve all

@@ -1,7 +1,7 @@
 # ADR 0288: RESTIC-SCANNER-1 four-family source evidence
 
 Date: 2026-10-10
-Status: built/local validation; one final non-author review and final CI pending
+Status: fixed implementation and non-author acceptance complete; final publication CI/merge gated
 
 ## Fixed outcome
 
@@ -85,3 +85,39 @@ must be disclosed; the familiar public specimen is not a fresh blind holdout.
 Required corrections stay on this milestone branch. Do not merge its code before
 the final required CI and non-author review pass. No Go-wide accuracy threshold,
 whole-upstream verdict, production readiness or absence-of-vulnerabilities claim.
+
+## Final acceptance — 2026-10-10
+
+Continuing non-author reviewer `independent-review-agent@pqcscan/2026-10-07`
+returned **APPROVE**, no required corrections, for complete PR #260 head
+`eeca5be689f628b083ed89c18afc080bea4d6bb6` over
+`ffe6c828546a9043690523ebd7eacc236dfc4b12`. Restricted unchanged decision
+SHA-256: `10abcf48eafde6b652fe730ad74253e3adeba18914da59377fbee3eb856a26e9`.
+The source ledger hash above matched an independently reproduced 23-site
+standard-Go-parser inventory. The reviewer executed the actual four-run
+acceptance on the clean head and matched the author's 59-ID set, plus full
+uncached Go, affected race/vet and targeted safety/metadata/boundary tests.
+Reviewer-reported 15-second source fuzz passed at 305,389 executions; a separate
+10-second non-cgo fuzz also passed. These are reviewer-recorded executions,
+distinct from the author's local runs; same continuing reviewer, no second human.
+The familiar specimen remains non-blind and not a Go-wide qualification.
+
+Independent live code-head CI `38083165881` completed SUCCESS: required test,
+browser and three parser platforms passed; fuzz SKIPPED, not a campaign pass.
+CI is verified separately, not inferred from the review's time-of-freeze wording.
+This follow-up changes documentation only; final publication CI/protections must
+still pass before protected merge. No additional reviewer exchange or nested
+work is required for this record. Stop after delivery of this fixed milestone.
+
+Non-blocking notes retained: 27 CBOM components is measured, not test-pinned
+(the historical floor remains 18); scrypt's hand parser is fail-closed;
+finding confidence HIGH denotes owned source attribution while SHA constructor
+operation confidence LOW denotes unknown actual operation; facts are bounded
+by the shared call budget; the acceptance verifier records git HEAD/dirty state.
+These notes do not authorize modifying historical oracles or expanding scope.
+
+Exact-source annotations preserve the frozen record: there are three profile
+version changes (CryptoDB/matrix/classical), not two; the same-line test has one
+Sum256 plus two New calls (not two Sum256), still three distinct SHA facts.
+No source-label/CBOM authority, TLS, C12, hosted-1.7/job-1.3 or production
+qualification follows. All standing activation conditions remain deferred.

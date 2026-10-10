@@ -1,7 +1,10 @@
 # RESTIC-SCANNER-1: close the four measured source-detection gaps
 
 Approved scope: 2026-10-10, frozen before implementation. Status: **built and
-locally tested; final non-author review and delivery CI pending**.
+locally tested and independently accepted; publication requires final CI/protected merge**.
+Final acceptance (2026-10-10): complete fixed implementation APPROVED at
+`eeca5be…`; code-head CI `38083165881` passed. Documentation-only publication
+remains gated on final CI/protected merge. No new development milestone is queued.
 One flat milestone under PQC-052. No child slices or additional authority gates.
 [Phase closeout](adr/0287-close-context-groundwork-and-freeze-restic-milestone.md).
 [Implementation and limits](adr/0288-restic-four-family-source-evidence.md).
@@ -10,7 +13,8 @@ One flat milestone under PQC-052. No child slices or additional authority gates.
 
 23/23 proposed API sites match in native/non-cgo scans; 36 baseline locations
 remain, giving 59 findings. Coverage remains 544/540/four skipped, seven MD5 RED
-and PQC GRAY. This is local source-regression evidence, not final review approval.
+and PQC GRAY. This is source-regression evidence with final scoped non-author
+approval, not Go-wide accuracy or production qualification.
 
 From the repository root, with Go, a native Go build toolchain and Node.js installed:
 
@@ -23,8 +27,8 @@ build. A fresh private ignored directory contains four JSON/HTML report pairs,
 companions and comparison.json/comparison.html. The before table uses the frozen
 historical observations (not a rerun old binary); actual pre-tuning reports were
 also retained locally. No restic build/dependency install, cloud or source fetch.
-Do not upload these local artifacts. Final review instructions will pin the
-complete implementation head and distinguish dirty interim runs from final evidence.
+Do not upload these local artifacts. The final review verified the clean pinned
+implementation head and distinguished interim runs from final evidence.
 
 ## User outcome
 

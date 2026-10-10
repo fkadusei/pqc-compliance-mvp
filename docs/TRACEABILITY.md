@@ -8,7 +8,11 @@ new findings → construction/request/computation/verification, GRAY/review only
 23/23 plus baseline 36, unchanged coverage and seven RED. CLI four-run verifier,
 negative/canary/cancellation/call-cap tests, affected race/vet, quality/parity,
 15-second new-source + private-material fuzz map to local evidence only.
-One final non-author package and CI remain; no production/hosted/action claims.
+Final complete non-author APPROVE at eeca5be… independently reproduces the
+23-site inventory and four clean CLI runs; reviewer-executed tests/fuzz are
+separate from author claims. Restricted decision SHA-256 10abcf48…6e9 in ADR
+0288; unchanged record remains local. Code-head CI 38083165881 passed;
+documentation publication is final-CI/merge gated. No new work or authority.
 
 ADR 0287 / explicit user scope decision → #258 final CI `38060480452` on
 `92b89353…` → protected squash `b4e64eda…` → closed groundwork development phase.

@@ -2,6 +2,27 @@
 
 ## RESTIC-SCANNER-1 four-family source implementation — 2026-10-10
 
+Final complete non-author APPROVE at exact head eeca5be689f628b083ed89c18afc080bea4d6bb6
+over ffe6c828546a9043690523ebd7eacc236dfc4b12, no required corrections.
+Restricted unchanged decision SHA-256
+10abcf48eafde6b652fe730ad74253e3adeba18914da59377fbee3eb856a26e9.
+Reviewer independently executed source inventory, four-run acceptance on clean
+head (59-ID equality), negative/literal/budget/cancellation/metadata tests,
+full uncached Go, affected race/vet and source fuzz (305,389 reported executions
+in 15s, PASS; separate 10s non-cgo fuzz PASS). Those reviewer-recorded executions
+are not author reruns; prior exposure/same continuing reviewer/no second human
+are disclosed. No fresh holdout or production qualification is claimed.
+
+Live code-head CI 38083165881 completed SUCCESS, required test/browser/three
+parser platforms passed; fuzz skipped, not a campaign pass. Main strict required
+test, conversation resolution, enforced admins/linear history retained; branch
+rules empty, GitHub reviews/conversations empty with no hidden next page.
+The review excludes CI; its time-of-freeze wording is not used as live status.
+Documentation-only disposition preserves C1–C5 notes and exact-source annotations
+in ADR 0288. No code, source oracle, schema, dependency or authority changes.
+This follow-up runs governance/whitespace/diff/reference checks; no new runtime
+qualification. Final publication CI/protected merge remain required. No next slice.
+
 Prerequisite #259: final head 0ca043a9b35410141696d22ba6a5024bbfe9fbb2,
 CI 38080043750 SUCCESS; test/browser/three parser platforms passed, PR fuzz
 skipped (not passed). Live strict required test/protection and complete empty

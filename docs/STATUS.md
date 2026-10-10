@@ -1,6 +1,6 @@
 # Current project status
 
-**Active fixed milestone — RESTIC-SCANNER-1 / ADR 0288:** the four-family
+**Accepted fixed milestone — RESTIC-SCANNER-1 / ADR 0288:** the four-family
 source implementation is built and locally tested on one delivery branch.
 The pre-tuning 23-site ledger matches all new locations (scrypt 1 / Poly1305 2 /
 SHA-256 19 / OpenPGP 1) in native and non-cgo. Baseline 36 locations remain:
@@ -12,8 +12,12 @@ source 0.100.0 and ordinary report 1.5 are unchanged. Constructors and direct
 computations are distinct; scrypt literals are requests, not actual key/cost
 strength. No target execution, TLS scope, hosted-1.7/1.3 or C12 restart.
 `make restic-acceptance` builds both actual CLI modes, runs each twice and emits
-private local JSON/HTML comparisons. Final non-author review and delivery CI
-are still pending. Stop at this milestone; no next nested task.
+private local JSON/HTML comparisons. Final complete non-author APPROVE at
+`eeca5be…` has no required corrections and includes independently executed
+source inventory, four CLI runs, full Go/race/vet and bounded fuzz. Code-head
+CI `38083165881` passed; final docs publication is CI/merge-gated. ADR 0288
+binds the restricted decision hash and retains informational notes. No second
+human review or production qualification. Stop; no next nested development task.
 
 **Phase closed — 2026-10-10:** source-context/action-authority groundwork ends
 at merged PR #258, not at production activation. Final-head CI `38060480452`
@@ -22,10 +26,11 @@ passed on `92b89353c93bd4bd0e332a36526819a4eabf77ba`; squash merge
 browser and all parser-platform jobs passed; fuzz skipped, not passed.
 Local main was synchronized cleanly. [Closeout decision](adr/0287-close-context-groundwork-and-freeze-restic-milestone.md).
 
-**Immediate next milestone:** `RESTIC-SCANNER-1` — one flat, fixed scanner
+**Completed fixed milestone:** `RESTIC-SCANNER-1` — one flat, fixed scanner
 milestone for scrypt, Poly1305, SHA-256 and OpenPGP source evidence in the pinned
 restic selection. [Scope and acceptance checklist](RESTIC_SCANNER_MILESTONE.md).
-It is built/local with final review and delivery pending. No more nested slices. One consolidated local
+Its fixed implementation and final review are accepted; publication is merge-gated.
+No more nested slices. One consolidated local
 acceptance workflow, JSON/HTML and before/after results, regression/parity/fuzz
 evidence and one final non-author review package define the finish line.
 
