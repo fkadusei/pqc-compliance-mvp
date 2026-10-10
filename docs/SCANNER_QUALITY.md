@@ -1,5 +1,19 @@
 # Scanner quality measurements
 
+## Fixed next scanner milestone — RESTIC-SCANNER-1
+
+The source-context/action-authority groundwork phase is closed at merged #258
+(ADR 0287), not activated. [RESTIC-SCANNER-1](RESTIC_SCANNER_MILESTONE.md) is
+one planned milestone for scrypt, Poly1305, SHA-256 and OpenPGP in the unchanged
+544-file restic selection. Freeze direct-site expectations before tuning;
+the review's operation-unit totals and selected eleven anchors are not a complete
+API-location denominator. Preserve the 36 baseline observations and honest
+coverage/GRAY; never discount test-file MD5 or infer deployment/purpose.
+Acceptance requires paired repeatable native/non-cgo CLI JSON/HTML, before/after
+matched/missed/extra site counts, adversarial/resource/fuzz/regression evidence
+and one final non-author review. No detector improvement is claimed by this plan.
+TLS, C12/hosted activation and fresh ecosystem holdouts are outside this scope.
+
 ## C3 receive-first finding source-context checkpoint
 
 ADR 0263 defines report-1.7 validation without enabling a scanner producer

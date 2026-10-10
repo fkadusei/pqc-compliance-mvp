@@ -1,5 +1,18 @@
 # MVP Threat Model
 
+## Phase closeout and fixed scanner scope (ADR 0287)
+
+Administrative phase closure cannot launder dormant groundwork into active
+authority or production readiness. All hosted-1.7/job-1.3, no-product-caller,
+suppression, tenant and signature/receipt guards remain; remaining activation
+conditions are deferred/incomplete, not waived. RESTIC-SCANNER-1 changes no
+runtime boundary today. Future four-family source detection must reject
+shadowed/lookalike/malformed calls, bound resources, keep private/data arguments
+opaque, preserve coverage and distinguish construction/request from actual use.
+A tuned familiar public selection is not a fresh blind holdout or proof of
+Go-wide accuracy; review discrepancies and false extras remain visible.
+No source filename/debug tag/absent finding grants an exemption or GREEN.
+
 ## C12B2B2B2B1 shared review snapshot (ADR 0286)
 
 Sequential current-authority and accepted-integrity reads can mix committed

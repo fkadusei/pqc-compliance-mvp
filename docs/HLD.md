@@ -581,6 +581,14 @@ tables and old-schema jobs still exists, so database presence alone is
 not authenticated review authority. Guarded issuance and read-time
 signature/receipt binding remain C12B2B2.
 
+ADR 0287 closes the groundwork development phase at merged #258 without
+activating it. Remaining provenance/creation/build/purpose/operator/action
+authority is deferred and incomplete; all earlier guards remain. The one next
+milestone is RESTIC-SCANNER-1: four fixed source API families, existing offline
+restic fixture → deterministic CLI/engine → JSON/HTML and before/after evidence.
+No new cloud, hosted context, authorization writer or graph dependency; no
+production qualification. See RESTIC_SCANNER_MILESTONE.md for the fixed finish.
+
 ADR 0286 composes the two dormant data checks in one restricted read-only
 tenant transaction and DB instant. Private unchanged cores, not sequential
 wrapper calls, bind current selection and the same accepted hybrid evidence.

@@ -1,5 +1,14 @@
 # Architecture and delivery traceability
 
+ADR 0287 / explicit user scope decision → #258 final CI `38060480452` on
+`92b89353…` → protected squash `b4e64eda…` → closed groundwork development phase.
+No activation or completed C12B parent; all conditions retained as deferred.
+RESTIC-SCANNER-1 → unchanged licensed 544-file restic selection → four fixed
+source API families → expected ledger / paired CLI JSON-HTML / before-after
+coverage and site comparison / safety-parity-fuzz / one final review package.
+Milestone is planned; fixed finish criteria live in RESTIC_SCANNER_MILESTONE.md.
+No new product caller, migration, crypto use, authority or posture in closeout.
+
 C12B2B2B2B1 / ADR 0286 → private withReadOnlyReviewSnapshot owns one restricted
 read-only forced-RLS transaction/DB instant → unchanged current-selection core
 then accepted-hybrid core for the same job → nil/fixed error + rollback only.
@@ -13,7 +22,7 @@ Frozen continuing non-author static APPROVE for #258 `72e33be7…` / `6e8e3628�
 binds to the restricted decision digest in ADR 0286. AC1–AC6 remain open;
 F-2 comparison delimiters are now reproducible and exact-source annotations
 preserve the frozen record. No reviewer-executed tests/second human reviewer;
-final-head required CI/merge remain separate.
+final-head CI passed and #258 merged as recorded above; production is separate.
 
 C12B2B2B2A / ADR 0285 → CheckCurrentManagedJobSelection → restricted
 read-only forced-RLS snapshot and DB time → opaque session/CSRF and current
