@@ -6,6 +6,9 @@ Direct UPDATE/DELETE now fails by privilege while normal acceptance,
 dashboard reads and exact receipt replay continue. Docker-local PostgreSQL
 tests pass. Direct INSERT and old-schema job INSERT still need a guarded
 issuer/receiver boundary before stored rows can authenticate review scope.
+Scoped non-author static review approves PR #254 code head `e1e1d16…`;
+code-head CI passed, with final documentation-head CI still a merge gate.
+All six activation conditions remain; no production qualification follows.
 [ADR 0281](docs/adr/0281-accepted-result-runtime-write-restriction.md).
 
 **Previous: PQC-052B2G6C3-C12B2A / ADR 0280.** A dormant registry-policy

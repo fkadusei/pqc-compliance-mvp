@@ -7,6 +7,10 @@ preserved result/receipt and successful normal acceptance/exact retry.
 The full local PostgreSQL regression passes. Direct INSERT, privileged
 maintenance and old-schema job creation remain outside this guarantee;
 C12B2B2 must prove guarded provenance before action-review scope issuance.
+The hash-pinned non-author static decision approves PR #254 code head
+`e1e1d16…`; the reviewer ran no tests. Code-head CI passed; final-head
+CI remains a separate merge gate. ADR 0281 records all six activation
+conditions without promoting row immutability into creation authority.
 
 PQC-052B2G6C3 C12B2A / ADR 0280 → existing forced-RLS
 `Store.GetPolicyProfile` registry contract plus a separate unimplemented

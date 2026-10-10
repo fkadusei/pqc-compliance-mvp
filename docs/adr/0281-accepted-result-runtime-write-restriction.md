@@ -1,7 +1,7 @@
 # ADR 0281: Remove runtime mutation of accepted results and receipts
 
 Date: 2026-10-09
-Status: proposed C12B2B1 local grant hardening; independent review and CI pending
+Status: scoped non-author static approval; locally qualified grant hardening; final-head CI remains a delivery gate
 
 ## Context
 
@@ -61,3 +61,33 @@ separately reviewed deployed-build attestation, purpose adjudication,
 independent operator decision, immutable action receipt and C4/C6/C7/C8
 activation gates remain open. This local test is not production
 qualification.
+
+## Scoped review disposition
+
+The frozen non-author decision approves PR #254 code head
+`e1e1d16d05326f091d779d5149c9fca38addf9a0` against
+`0ee46e95b1d22e8e9bd3f96b4287016148853fc5` (18 changed files), with no
+required correction. Its restricted-file SHA-256 is
+`a211e2eaf26538166b5a6231af0a5287c4b6e1e2918d7e9cb4eef7ed39b4bfde`.
+The file remains outside Git. This is the same continuing non-author
+reviewer, not a second human reviewer. They performed static checks only;
+local execution evidence was inspected as author claims and CI excluded.
+The migration's REVOKE/GRANT statements are physical lines 7–8, not the
+decision's 2–3 citation; this record corrects that citation without editing
+the frozen decision. Live GitHub state, not its incidental merge reference,
+determines delivery status. Code-head CI run `38009232205` passed `test`,
+browser and all three native-parser jobs; fuzz was skipped, not passed.
+Final documentation-head CI must pass separately before merge.
+
+The six mandatory later activation conditions remain:
+
+1. Guard or remove direct result/receipt INSERT before trusting creation.
+2. Guard direct old-schema job INSERT.
+3. Derive tenant/asset/commit/report/policy scope and current actor from
+   server-owned accepted result, guarded job and selected policy.
+4. Revalidate signatures over accepted result bytes; a row is not attestation.
+5. Enumerate/drain/qualify historical binaries and rehearse upgrade/rollback.
+6. Keep audited DBA maintenance a distinct operational trust boundary.
+
+Approval does not enable report 1.7, job 1.3, exemptions, action scope or
+remediation, and does not establish production qualification.

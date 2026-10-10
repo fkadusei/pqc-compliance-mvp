@@ -6,6 +6,9 @@
   Four direct tenant-scoped mutations fail SQLSTATE 42501; accepted rows
   and normal hybrid acceptance/retry remain intact in local PostgreSQL.
   Direct INSERT and authenticated review-scope issuance remain open.
+  Scoped non-author static approval covers PR #254 code head `e1e1d16…`;
+  code-head CI passed, while final documentation-head CI remains separate.
+  ADR 0281 retains six mandatory activation conditions.
 
 - PQC-052B2G6C3 C12B2A / ADR 0280: add an uncalled, non-issuing
   registered-policy resolver that reloads exact tenant policy content,

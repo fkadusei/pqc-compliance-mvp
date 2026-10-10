@@ -37,6 +37,24 @@ separate delivery gates. Historical-binary grant compatibility, guarded
 job/result/receipt INSERT, authenticated scope/actor selection and
 production qualification remain open.
 
+Review-record follow-up (documentation only): the frozen continuing
+non-author static decision returned APPROVE for PR #254 code head
+`e1e1d16d05326f091d779d5149c9fca38addf9a0` against base
+`0ee46e95b1d22e8e9bd3f96b4287016148853fc5`, the exact 18-file patch.
+Restricted decision SHA-256:
+`a211e2eaf26538166b5a6231af0a5287c4b6e1e2918d7e9cb4eef7ed39b4bfde`.
+It remains outside Git; the reviewer built or ran nothing, and no second
+human reviewer is claimed. The migration SQL citation is corrected to
+physical lines 7–8 in ADR 0281; the frozen decision stays unchanged.
+Live GitHub confirms code-head CI run `38009232205` completed SUCCESS:
+test, browser and three native-parser jobs passed; PR fuzz skipped, not
+passed. Required final documentation-head CI remains separate. All six
+activation conditions remain mandatory. The follow-up selects governance
+and whitespace/diff inspection; runtime/database/fuzz/browser reruns are
+not needed locally because no executable file changes. `make test-governance`
+and `git diff --check` passed; the complete outgoing diff was inspected,
+with no restricted worksheet, local report or runtime artifact staged.
+
 ## PQC-052B2G6C3-C12B2A registered-policy recheck — 2026-10-09
 
 Change class: an uncalled, non-issuing policy-content resolver in

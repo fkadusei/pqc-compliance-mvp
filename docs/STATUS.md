@@ -337,6 +337,15 @@ scope. No product action-review caller, report-1.7 acceptance, job-1.3
 issuance, RED discount or remediation is enabled. This is built/local
 least-privilege hardening, not production qualification.
 
+A frozen continuing non-author static decision approved exact PR #254
+code head `e1e1d16…` against `0ee46e95…` with no required corrections.
+The reviewer executed no tests; no second human reviewer is claimed.
+Code-head CI run `38009232205` passed the required test, browser and three
+native-parser jobs; fuzz was skipped. Final documentation-head CI is a
+separate delivery gate. ADR 0281 retains all six activation conditions,
+including guarded INSERT, server-owned current actor/scope, signed-byte
+revalidation and historical-binary deployment qualification.
+
 **Current fuzz reliability checkpoint:** ADR 0262 keeps fuzzing weekly and
 manually dispatchable, but raises the GitHub job limit from ten to twenty
 minutes after the 2026-10-05 campaign was cancelled during its final target.
