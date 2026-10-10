@@ -1,10 +1,12 @@
 # PQCScan documentation
 
-Latest bounded checkpoint (2026-10-10): [shared managed review snapshot](ATOMIC_MANAGED_REVIEW_SNAPSHOT.md)
-and [Architecture V151](CURRENT_ARCHITECTURE_V151.html). ADR 0286 composes current
-selection and accepted hybrid integrity in one uncalled read-only view, not
-creation provenance or action authority. All parents remain open; canonical
-status/TODOs retain the one-use ceremony and authorized-write gates.
+Current orientation (2026-10-10): [phase closeout](adr/0287-close-context-groundwork-and-freeze-restic-milestone.md),
+[fixed RESTIC-SCANNER-1 milestone](RESTIC_SCANNER_MILESTONE.md) and
+[Architecture V152](CURRENT_ARCHITECTURE_V152.html). #258 is merged; groundwork
+development is closed without production activation. Remaining authority gates
+are deferred/incomplete. One fixed scanner milestone, no nested slices.
+[Historical shared review checkpoint](ATOMIC_MANAGED_REVIEW_SNAPSHOT.md) and
+[preserved V151](CURRENT_ARCHITECTURE_V151.html) retain their reviewed limits.
 
 Current project orientation (2026-10-07): [Project Atlas](project-status-site/index.html)
 summarizes the [canonical status](STATUS.md), [roadmap](../ROADMAP.md),

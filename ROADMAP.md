@@ -1,6 +1,23 @@
 # Roadmap
 
-**Latest: PQC-052B2G6C3-C12B2B2B2B1 / ADR 0286.** Current managed-local
+**Phase closeout (2026-10-10 / ADR 0287):** source-context/action-authority
+groundwork ends at merged #258 (`b4e64eda…`, final CI `38060480452` passed).
+Closeout is not production activation; unfinished C12B and hosted-1.7/job-1.3,
+build/purpose/operator/action-receipt and rollout gates are deferred/incomplete.
+Preserve safeguards and restricted evidence; no automatic nested continuation.
+
+**One next milestone: RESTIC-SCANNER-1.** Repair four fixed source API families
+(scrypt, Poly1305, SHA-256, OpenPGP) against the unchanged pinned restic selection.
+Deliver a repeatable local native/non-cgo JSON/HTML acceptance workflow,
+before/after site and coverage comparison, bounded fuzz/regression evidence,
+one final non-author review and normal CI delivery. Status: planned.
+[Fixed scope, exclusions and ten finish criteria](docs/RESTIC_SCANNER_MILESTONE.md).
+No child slices; other TODOs are not silently added. Stop at this milestone's
+acceptance; ask before expanding scope or restarting deferred authorization.
+
+Checkpoint descriptions below are historical evidence, not execution order.
+
+**Closed-phase: PQC-052B2G6C3-C12B2B2B2B1 / ADR 0286.** Current managed-local
 selection and accepted hybrid integrity share one restricted read-only view and
 DB instant. Data-validation cores are unchanged; no product caller, write,
 scope/receipt or approval. Interleaving evidence proves consistent views, not
@@ -8,8 +25,8 @@ authority after return or original provenance. The parent remains open; B2
 must provide the one-use private ceremony and immutable authenticated creation
 before authorized write composition. Scoped continuing non-author static
 APPROVE covers #258 code head `72e33be7…`; ADR 0286 retains all six activation
-conditions and reproducible suffix conventions. Final-head CI/merge and
-production remain separate; no second human review is claimed.
+conditions and reproducible suffix conventions. Final-head CI passed and #258
+merged; production remains separate, no second human review is claimed.
 [ADR 0286](docs/adr/0286-non-issuing-atomic-managed-review-snapshot.md).
 
 **Previous: PQC-052B2G6C3-C12B2B2B2A / ADR 0285.** A real managed-local

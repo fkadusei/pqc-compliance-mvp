@@ -1,6 +1,28 @@
 # Current project status
 
-**Current C12B2B2B2B1 shared-view checkpoint:** ADR 0286 composes current
+**Phase closed — 2026-10-10:** source-context/action-authority groundwork ends
+at merged PR #258, not at production activation. Final-head CI `38060480452`
+passed on `92b89353c93bd4bd0e332a36526819a4eabf77ba`; squash merge
+`b4e64eda69e42d3c259c150d61776e18d7c8faa8` used no overrides. Required test,
+browser and all parser-platform jobs passed; fuzz skipped, not passed.
+Local main was synchronized cleanly. [Closeout decision](adr/0287-close-context-groundwork-and-freeze-restic-milestone.md).
+
+**Immediate next milestone:** `RESTIC-SCANNER-1` — one flat, fixed scanner
+milestone for scrypt, Poly1305, SHA-256 and OpenPGP source evidence in the pinned
+restic selection. [Scope and acceptance checklist](RESTIC_SCANNER_MILESTONE.md).
+It is planned, not implemented. No more nested slices. One consolidated local
+acceptance workflow, JSON/HTML and before/after results, regression/parity/fuzz
+evidence and one final non-author review package define the finish line.
+
+**Deferred, not completed:** remaining C12B creation/selection/provenance,
+deployed-build/purpose/operator/action-receipt work and C4/C6/C7/C8 activation/
+rollout obligations. Hosted report 1.7/job 1.3 and production-action authority
+remain disabled; no safety condition is waived. Do not resume this chain
+without a separately authorized milestone. Keep `PQC-052C9H` queued outside
+RESTIC-SCANNER-1. Historical checkpoint descriptions below retain their original
+limits; their former "next" statements do not override this priority decision.
+
+**Closed-phase C12B2B2B2B1 shared-view checkpoint:** ADR 0286 composes current
 managed-local selection and accepted hybrid integrity in one restricted
 read-only tenant transaction and one DB instant. Private data-validation cores
 are reused unchanged; no nested/standalone reader call. Only nil/fixed error,
@@ -15,8 +37,8 @@ checkpoint is approved by a frozen continuing non-author static decision for PR 
 head `72e33be7…` over `6e8e3628…`, with no required correction. ADR 0286
 records AC1–AC6, exact-source annotations and reproducible byte-slice hashes.
 No reviewer-executed tests or second human reviewer are claimed. Code-head CI
-`38034417419` succeeded; fuzz skipped, not passed. Final-head CI/merge remain
-separate. The C12B2B2B2B parent stays open for the one-use private
+`38034417419` succeeded; final CI/merge are recorded above. Fuzz skipped, not
+passed. The C12B2B2B2B parent is deferred and incomplete for the one-use private
 ceremony, immutable authenticated provenance and authorized write composition.
 [Current Architecture V151](CURRENT_ARCHITECTURE_V151.html) preserves V150;
 [developer/reviewer guide](ATOMIC_MANAGED_REVIEW_SNAPSHOT.md).
@@ -479,11 +501,13 @@ qualification; the signed source/build-context contract remains next.
 **Previous OpenSSL checkpoint:** `PQC-052C9E` / ADR 0254 adds direct-header C/C++ OpenSSL RSA source roles for empty object allocation, key context, key-size configuration and key-generation requests. The fresh four-file fixture yields ten owned calls in both modes, with no macro-shadow or missing-include false positives; key/data arguments remain opaque. POCO now exposes six role-specific RSA sites in both modes, including the formerly missed `RSA_new()` at line 311 and separate key generation at 319. Three previously generic RSA rows receive source-backed role replacements; five non-cgo exception-message rows are adjudicated inert without altering the historical oracle. Native/fallback POCO totals are 21/29, not ecosystem accuracy. Construction/configuration stay quantum GRAY with UNKNOWN/LOW operation; key-generation requests retain quantum RED but no actual key-size, provider, build-path or runtime proof. CryptoDB 1.21.0/matrix 1.27.0/classical 1.19.0/corpus 1.3.3; source 0.100.0/report 1.5.0/schema/database/dependencies/authority unchanged. Built and locally qualified for these samples, not ecosystem or production qualified.
 **Previous WebCrypto checkpoint:** `PQC-052C9D` / ADR 0253 adds bounded JavaScript/TypeScript WebCrypto source admission for exact global or Node receivers and selected immutable aliases. HMAC and RSA-OAEP generation/import, sign/verify and encrypt/decrypt calls carry closed, argument-free method/role/selector facts; a declared SHA hash is retained only for generation/import. Thirteen independently authored fixture calls appear in both modes, two same-line calls remain distinct, and lookalikes remain absent. Key/data arguments are absent from JSON/HTML. RSA-OAEP source requests retain quantum RED; declared SHA-1 gets classical YELLOW review; no request proves actual key size, strength, provider or runtime success, and no positive organization-policy requirement passes from this rule. Both parser modes conserve prior broad-campaign observations; reserved-source new counts are unadjudicated. CryptoDB 1.20.0/matrix 1.26.0/classical 1.18.0/corpus 1.3.2; source 0.100.0/report 1.5.0/schema/database/dependencies/authority unchanged. Built and locally qualified for these samples, not ecosystem or production qualified.
 **Previous JavaScript checkpoint:** `PQC-052C9C` / ADR 0252 adds bounded JavaScript jsonwebtoken/jws ownership and source roles, closed explicit selectors, opaque key/token/payload arguments and factory-policy guards. The 18-call authored fixture has two classical RED/sixteen GRAY and six quantum RED/twelve GRAY observations; none becomes GREEN or proves actual key strength/runtime use. Both modes represent three pinned JSONWebtoken source sites with unknown selectors and zero collection failures. Five fallback declaration false positives are explicitly adjudicated and removed; other campaign selections remain. New JWT collectors use v4; other native JavaScript stays v3 and JavaScript lexical filtering advances to v4. TypeScript retains its limited legacy behavior. CryptoDB 1.19.0/matrix 1.25.0/classical 1.17.0/corpus 1.3.1; source 0.100.0/report 1.5.0/schema/database/dependencies/authority unchanged. Built and locally qualified for these samples, not full JavaScript qualification.
-**Immediate next slice:** `PQC-052B2G6C3-C12B2B2B2`: after B2B2B2B1's shared-view review/CI/merge, B2B2B2B2 must define the guarded one-use private creation/selection ceremony, immutable authenticated provenance and active organization policy/approval before authorized WRITE composition and any scope/receipt. The read-only shared view is not an authorization/commit barrier. Close indirect metadata/dispatch-input and trusted-writer-compromise assumptions; distinguish historical rows. Neither a matching creator string nor cached/sequential checkpoint success is authority. Preserve dispatch, atomic signed acceptance, exact receipt retry and local testing. All parent gates remain open. Build/purpose proof, distinct operator decision, immutable action receipt, C4 issuance, C6 conditions, C7 drain/rollback and C8 activation remain mandatory. Keep `PQC-052C9H` queued until reviewed restic scrypt/Poly1305/SHA-256/OpenPGP gaps are ranked; TLS support-matrix scope and fresh blind holdouts remain. No production, GREEN or whole-scanner accuracy claim follows.
+**Execution priority:** RESTIC-SCANNER-1 replaces the former immediate C12
+creation/selection slice. The fixed checklist above is the only next scanner
+milestone; activation conditions remain deferred/incomplete, never waived.
 
 **Priority decision:** `PQC-043C2B4E` remains paused. See [support matrix](SCANNER_SUPPORT_MATRIX.md) for implemented patterns and [coverage plan](SCANNER_COVERAGE_PLAN.md) for planned languages/mainframes/assets. Production configuration/source loading, live provider operations and protected-tag web publication remain open. The matrix does not change runtime coverage/posture semantics or establish accuracy measurements.
 
-This file is the canonical plain-language status summary. See [Current Architecture V151](CURRENT_ARCHITECTURE_V151.html), [Historical V150](CURRENT_ARCHITECTURE_V150.html), [Historical V149](CURRENT_ARCHITECTURE_V149.html), [Historical V148](CURRENT_ARCHITECTURE_V148.html), [Historical V147](CURRENT_ARCHITECTURE_V147.html), [Historical V146](CURRENT_ARCHITECTURE_V146.html), [Historical V145](CURRENT_ARCHITECTURE_V145.html), [Historical V144](CURRENT_ARCHITECTURE_V144.html), [Historical V143](CURRENT_ARCHITECTURE_V143.html), [Historical V142](CURRENT_ARCHITECTURE_V142.html), [Historical V141](CURRENT_ARCHITECTURE_V141.html), [Historical V140](CURRENT_ARCHITECTURE_V140.html), [Project charter](PROJECT_CHARTER.md), [Manual Production Recovery](MANUAL_PRODUCTION_RECOVERY.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V150 remain historical snapshots.
+This file is the canonical plain-language status summary. See [Current Architecture V152](CURRENT_ARCHITECTURE_V152.html), [Historical V151](CURRENT_ARCHITECTURE_V151.html), [Historical V150](CURRENT_ARCHITECTURE_V150.html), [Historical V149](CURRENT_ARCHITECTURE_V149.html), [Historical V148](CURRENT_ARCHITECTURE_V148.html), [Historical V147](CURRENT_ARCHITECTURE_V147.html), [Historical V146](CURRENT_ARCHITECTURE_V146.html), [Historical V145](CURRENT_ARCHITECTURE_V145.html), [Historical V144](CURRENT_ARCHITECTURE_V144.html), [Historical V143](CURRENT_ARCHITECTURE_V143.html), [Historical V142](CURRENT_ARCHITECTURE_V142.html), [Historical V141](CURRENT_ARCHITECTURE_V141.html), [Historical V140](CURRENT_ARCHITECTURE_V140.html), [Project charter](PROJECT_CHARTER.md), [Manual Production Recovery](MANUAL_PRODUCTION_RECOVERY.md), [Production Identity and Privileged Access](PRODUCTION_IDENTITY_AND_PRIVILEGED_ACCESS.md), [Administration Architecture](ADMINISTRATION_ARCHITECTURE.md), [Administration UX Task Catalog](ADMIN_UX_TASK_CATALOG.md), [Local Identity Operations](LOCAL_IDENTITY_OPERATIONS.md), [Detailed Frontend Architecture](PQCSCAN_FRONTEND_ARCHITECTURE.html), [Cryptographic agility](CRYPTO_AGILITY.md), and [Tabbed Production Architecture](PQCSCAN_PRODUCTION_ARCHITECTURE_CURRENT.html). V3 through V151 remain historical snapshots.
 
 ## Built and tested
 
@@ -704,11 +728,18 @@ Continuous discovery and the evaluation OIDC/BFF dashboard remain locally qualif
 
 The cryptographic context gap is also explicit: findings, policy decisions, ownership and asset relationships exist in separate authoritative domains, but no deterministic generalized graph currently joins algorithms, cryptographic uses, code locations, opaque key references, public certificates/stores, services, owners and policy citations. `PQC-053` owns that work without granting graph or AI authority.
 
-## Next three development slices
+## Fixed next milestone and stopping rule
 
-1. `PQC-052B2G6C3`: C4A through C4B2B2B1 stage a non-issuing job/lease boundary; C5A/B provide source-only review evidence with no product authority. C6's binding proof, C7's target-owned suppression closure, C8's current-profile compatibility preflight, C9's current-path signed-result hardening and C10 native/non-cgo parity have scoped non-author approval. Required CI passed and #247–#249 merged. C11's 16-target manual merged-main campaign completed successfully. C12A, C12B1 and C12B2A received scoped non-author static approval; final CI passed and #251–#253 merged. C12B2B1 narrows runtime writes on accepted results/receipts but leaves direct INSERT and old-schema job INSERT. Authenticated selection, deployed-build proof, purpose review, receipt and operator decision, plus C7 worker-first rollout, C8 future 1.7 activation and guarded C4B2B2B2 issuance, remain before any production-action decision or hosted report-1.7 use.
-2. `PQC-052B2G6C2`: independently correct the frozen restic workflow addendum's physical-line citations; preserve its file-level verdict and earlier review artifacts. Expand version/build-varied applications and approved representative evidence before any per-cell threshold.
-3. Repair reviewed scrypt, Poly1305, SHA-256 and OpenPGP source gaps in bounded slices; decide TLS configuration scope, then resume `PQC-052C9H` or another evidence-ranked repair. No Go-wide threshold follows; wider .NET/JavaScript/OpenSSL work remains queued.
+RESTIC-SCANNER-1 is the sole immediate scanner milestone. Four API families,
+one unchanged 544-file public selection, safe edge-case fixtures, source-ledger
+reconciliation before tuning, repeatable native/non-cgo JSON/HTML comparisons,
+bounded fuzz/regressions and one final non-author review. It ends when the fixed
+checklist passes and normal CI delivery completes; no automatic next child task.
+
+TLS configuration, broader holdouts/ecosystem thresholds, workflow citation
+correction, other languages and C12/hosted activation remain separate deferred
+work. They cannot become prerequisites unless a concrete safety defect affects
+the fixed scanner scope; then report the blocker rather than expand silently.
 
 Development-dependency advisory review and `PQC-052D2C4` npm history/pagination remain separate tracked work, not replacements for this scanner-first sequence.
 
@@ -724,6 +755,10 @@ Production-worker qualification continues as a separate evidence track and does 
 
 ## Explicitly deferred
 
+- Remaining source-context/action-authority activation and C12B ceremony,
+  immutable provenance, build/purpose/operator/receipt work (ADR 0287). All
+  earlier conditions remain mandatory for future activation; this phase closeout
+  is not a completed parent checkbox or production qualification.
 - Authoritative administration inventory and broader organization administration (`PQC-046B2B`–`F`), sponsored administrative-agent identity/delegation/execution (`PQC-046G`), remaining production identity/bootstrap/MFA/break-glass qualification (`PQC-043C2A`–`C4`), verified owner/notification (`PQC-047C1/C2`) and frontend packaging. Production intent/token orchestration, safe ledgers, Vault adapter, supervision and synthetic-provider direct composition are built/local as stated, but no complete live tenant browser qualification, production delegated user/service/agent identity or signed matched web artifact is built.
 - Container image, CI/CD, cloud, Kubernetes, CMDB, KMS/HSM, and broader runtime collectors.
 - Signed CryptoDB/policy activation and offline distribution.

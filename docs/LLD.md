@@ -1122,6 +1122,14 @@ migration 090 still permits direct old-schema job INSERT. No reader may
 promote these rows to action authority until C12B2B2 closes those paths
 and binds accepted signature, receipt, job, policy and actor state.
 
+ADR 0287 is a scope closeout only: no schema/migration/grant/command or product
+code change. CheckManagedAcceptedReview stays uncalled and report-1.7/job-1.3
+denials stay binding. RESTIC-SCANNER-1 plans exact-import Go source evidence for
+scrypt.Key, poly1305.Sum/Verify, sha256.New/Sum256 and OpenPGP detached verification
+in one fixed offline fixture, with opaque arguments, bounded analysis and
+ordinary current report output. Its future source interpretation needs existing
+detector/rule/matrix versioning; no report-1.7 producer is implied.
+
 ADR 0286 adds CheckManagedAcceptedReview over private data-validation cores.
 withReadOnlyReviewSnapshot owns one read-only REPEATABLE READ transaction,
 tenant/5s statement timeout/fixed search path, source role/expiry/creation-grant

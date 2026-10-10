@@ -1,5 +1,40 @@
 # Validation Record
 
+## Phase closeout and fixed RESTIC-SCANNER-1 definition — 2026-10-10
+
+Live verification before merge #258: main required strict `test` check from
+GitHub Actions, enforced administrator/linear/conversation protections retained;
+no additional branch rules, no submitted GitHub reviews or unresolved threads
+(both connections fully paged, no next page). Scoped non-author static decision
+remained unchanged at SHA-256
+`e4e8bc5fb5f151921c4865b86546b8d013cde1f65a1c0a6c876e5713a0652e2e`.
+Code reviewed at `72e33be7…`, subsequent nine changed files were docs only.
+Final head `92b89353c93bd4bd0e332a36526819a4eabf77ba` was CLEAN/MERGEABLE;
+workflow `38060480452` completed SUCCESS (required test/browser/three parser
+platforms). Fuzz SKIPPED, not passed. Protected squash with exact-head match
+merged as `b4e64eda69e42d3c259c150d61776e18d7c8faa8`; main synchronized clean.
+
+Closeout change class: documentation/prioritization plus governance status pin,
+not detector implementation or runtime/authority change. ADR 0287 records the
+user-approved administrative phase end; unresolved parent/security activation
+conditions are deferred/incomplete, not waived. RESTIC-SCANNER-1 is planned,
+four fixed API families and ten acceptance criteria with one final review.
+Original source catalog/oracles, all migrations/guards and numbered V151 or
+earlier diagrams are preserved. New V152 is a separately versioned progress
+diagram with visible legend; maintained tabbed architecture identifies history.
+Local review files, CHAT.md, reports, handoffs and private material stay excluded.
+
+Selected local gates: governance, whitespace, exact changed-file/diff inspection,
+reference and claim consistency. Runtime/database/browser/fuzz suites are not
+required for this docs-only scope and no new such qualification is claimed.
+Future milestone testing is a checklist, not an executed command/pass today.
+Passed: `make test-governance` and `git diff --check`; six local links from
+the new milestone/ADR/diagram resolve, and V152 has no scripts/external assets.
+The status drift test now pins RESTIC-SCANNER-1 and refuses the former immediate
+C12 queue. No product source, released migration, catalog/oracle or dependency
+change appears in the closeout diff. Its publication CI is a separate gate;
+the verified #258 success is not claimed as CI for this new planning commit.
+
 ## PQC-052B2G6C3-C12B2B2B2B1 shared managed review — 2026-10-10
 
 Documentation-only frozen-review follow-up: scoped continuing non-author static

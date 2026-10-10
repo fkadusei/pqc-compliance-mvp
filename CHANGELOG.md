@@ -1,5 +1,12 @@
 # Changelog
 
+- ADR 0287: close the source-context/action-authority groundwork development
+  phase at protected merge #258, final CI `38060480452` passed; preserve all
+  unresolved activation conditions as deferred/incomplete. Define one flat
+  planned RESTIC-SCANNER-1 milestone for four restic detection gaps, ten fixed
+  acceptance criteria and one final review package. No runtime activation or
+  detector improvement in this documentation closeout; no nested slices.
+
 - PQC-052B2G6C3 C12B2B2B2B1 / ADR 0286: compose unchanged managed-local
   selection and accepted hybrid data checks in one restricted read-only
   snapshot/DB instant. Harden dormant standalone accepted-reader source
