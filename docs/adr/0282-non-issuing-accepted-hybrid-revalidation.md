@@ -1,7 +1,7 @@
 # ADR 0282: Revalidate accepted hybrid evidence without action authority
 
 Date: 2026-10-09
-Status: scoped non-author static approval for C12B2B2A; final required CI remains a delivery gate
+Status: scoped non-author static approval for C12B2B2A; final CI passed and PR #255 merged
 
 ## Staging and decision
 

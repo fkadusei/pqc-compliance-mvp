@@ -49,10 +49,7 @@ func TestHostedPolicyDecisionSignedAndAccepted(t *testing.T) {
 	}
 	db := openAPIIntegrationDB(t, ctx, appDSN)
 	t.Cleanup(func() { db.Close() })
-	store, err := postgres.New(db)
-	if err != nil {
-		t.Fatal(err)
-	}
+	store := creationAPIStore(t, ctx, admin, db, appDSN)
 	org := fmt.Sprintf("hosted-policy-%d", time.Now().UnixNano())
 	t.Cleanup(func() { cleanupAPIOrganization(t, admin, org) })
 	now := time.Now().UTC().Truncate(time.Millisecond)

@@ -1108,7 +1108,7 @@ sources fail with one fixed error. The existing PostgreSQL lifecycle uses
 the real registry reader but a synthetic selection source; no product
 caller, action output or report-1.7 issuer is added.
 
-ADR 0281 / migration 091 revokes all `pqcscan_app` grants on
+Historical ADR 0281 / migration 091 revoked `pqcscan_app` grants on
 `scan_results` and `result_receipts`, then grants SELECT and INSERT only.
 The existing `Store.AcceptResult` and `Store.AcceptHybridResult` INSERT
 transactions and exact receipt SELECT remain unchanged. After one real
@@ -1121,6 +1121,20 @@ runtime-role immutability only: the role can still directly INSERT, and
 migration 090 still permits direct old-schema job INSERT. No reader may
 promote these rows to action authority until C12B2B2 closes those paths
 and binds accepted signature, receipt, job, policy and actor state.
+
+ADR 0283 / migration 092 now revokes retained table/column INSERT on all
+three creation tables. NewWithCreationDatabases binds separate app/issuer/
+receiver pools; current CreateJob/dispatch use issuer, AcceptResult and
+AcceptHybridResult use receiver for the whole serializable callback.
+Before data access each acquired transaction checks frozen endpoint/principal,
+fixed role/search path, restricted session/role/membership/expiry, required
+columns and absence of cross-purpose/shared-app grants. No browser-transaction
+borrowing or app/admin fallback. The issuer has assets.updated_at UPDATE for
+the existing FOR SHARE read; receiver has only current lifecycle UPDATE columns.
+30s cooperative context plus 10s statement/5s lock timeout bound DB work.
+API requires two new operator-owned sources; migration creates NOLOGIN roles,
+not credentials. Controlled local LOGIN fixtures expire and are cleaned up.
+Old rows gain no provenance; current actor/action authorization is not inferred.
 
 ADR 0282 adds uncalled `Store.CheckAcceptedHybridResult`. A read-only
 REPEATABLE READ transaction sets tenant/statement timeout, requires the

@@ -1,5 +1,12 @@
 # PostgreSQL control-plane development
 
+Migration 092 separates current job issuance/result acceptance from app.
+`make postgres-test` creates/removes temporary loopback test identities;
+no cloud account is needed. Normal API startup needs independently provisioned
+issuer/receiver sources: [guide](CREATION_DATABASE_AUTHORITY.md). Do not apply
+this behavior-changing migration in production without writer drain and
+qualification. Historical migrations/rows are not rewritten.
+
 The PostgreSQL slice is the hosted system-of-record foundation. It does not replace the local SQLite history used by `pqcscan scan`; it supports future authenticated web/API job creation, isolated runners, and durable result acceptance.
 
 ## Local prerequisites

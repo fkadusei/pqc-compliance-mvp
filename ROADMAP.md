@@ -1,12 +1,22 @@
 # Roadmap
 
-**Latest: PQC-052B2G6C3-C12B2B2A / ADR 0282.** A dormant accepted-hybrid
+**Latest: PQC-052B2G6C3-C12B2B2B1 / ADR 0283.** Current writes now use
+separate issuer/receiver principals; migration 092 denies shared-app INSERT
+on jobs/results/receipts, including column grants. Local normal workflows and
+denials pass. New API sources are mandatory, with no app/admin fallback.
+Role credentials remain trusted; indirect metadata, historical provenance and
+current human/selected-policy authority remain B2B2B2. The parent remains open;
+no action, 1.7/1.3 or production qualification. Review/CI are separate gates.
+[ADR 0283](docs/adr/0283-role-separated-current-creation.md).
+
+**Previous: PQC-052B2G6C3-C12B2B2A / ADR 0282.** A dormant accepted-hybrid
 reader rechecks one read-only tenant snapshot, both signatures, policy,
 receipt digests and historical chronology. It issues no scope or decision.
 This is the first C12B2B2 checkpoint, NOT full guarded creation: direct
 INSERT and current actor/selection remain C12B2B2B. Scoped non-author static
 approval covers exact PR #255 code head `d4db2299…`; all seven activation
-conditions remain and final required CI is separate. Report 1.7/job 1.3 stay disabled.
+conditions remain; final CI passed and #255 merged as `20106c5…`.
+Report 1.7/job 1.3 stay disabled.
 [ADR 0282](docs/adr/0282-non-issuing-accepted-hybrid-revalidation.md).
 
 **Previous: PQC-052B2G6C3-C12B2B1 / ADR 0281.** Migration 091 limits the

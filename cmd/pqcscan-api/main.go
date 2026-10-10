@@ -41,6 +41,8 @@ func main() {
 type serviceConfig struct {
 	listenAddress         string
 	dsn                   string
+	issuerDSN             string
+	receiverDSN           string
 	authenticator         controlplane.Authenticator
 	workloadAuthenticator controlplane.WorkloadAuthenticator
 	tlsConfig             *tls.Config
@@ -75,7 +77,22 @@ func run(ctx context.Context, output io.Writer) error {
 	if err := database.PingContext(connectContext); err != nil {
 		return fmt.Errorf("connect to PostgreSQL runtime database: %w", err)
 	}
-	store, err := postgres.New(database)
+	issuer, err := postgres.OpenJobIssuerDatabase(config.issuerDSN)
+	if err != nil {
+		return err
+	}
+	defer issuer.Close()
+	receiver, err := postgres.OpenResultReceiverDatabase(config.receiverDSN)
+	if err != nil {
+		return err
+	}
+	defer receiver.Close()
+	for _, pool := range []*sql.DB{issuer, receiver} {
+		pool.SetMaxOpenConns(8)
+		pool.SetMaxIdleConns(2)
+		pool.SetConnMaxLifetime(30 * time.Minute)
+	}
+	store, err := postgres.NewWithCreationDatabases(connectContext, database, issuer, receiver)
 	if err != nil {
 		return err
 	}
@@ -140,6 +157,11 @@ func loadConfig() (serviceConfig, error) {
 	dsn := strings.TrimSpace(os.Getenv("PQC_POSTGRES_APP_DSN"))
 	if dsn == "" {
 		return serviceConfig{}, errors.New("PQC_POSTGRES_APP_DSN is required")
+	}
+	issuerDSN := strings.TrimSpace(os.Getenv("PQC_POSTGRES_JOB_ISSUER_DSN"))
+	receiverDSN := strings.TrimSpace(os.Getenv("PQC_POSTGRES_RESULT_RECEIVER_DSN"))
+	if issuerDSN == "" || receiverDSN == "" || len(issuerDSN) > 4096 || len(receiverDSN) > 4096 || issuerDSN == dsn || receiverDSN == dsn || issuerDSN == receiverDSN {
+		return serviceConfig{}, errors.New("distinct job-issuer and result-receiver database sources are required")
 	}
 	credentialPath := strings.TrimSpace(os.Getenv("PQC_API_CREDENTIALS_FILE"))
 	if credentialPath == "" {
@@ -310,7 +332,7 @@ func loadConfig() (serviceConfig, error) {
 	if execution.ValidateCurrentCompatibility(compatibility) != nil {
 		return serviceConfig{}, errors.New("PQC_API compatibility configuration is invalid or unsupported")
 	}
-	return serviceConfig{listenAddress: listenAddress, dsn: dsn, authenticator: authenticator,
+	return serviceConfig{listenAddress: listenAddress, dsn: dsn, issuerDSN: issuerDSN, receiverDSN: receiverDSN, authenticator: authenticator,
 		workloadAuthenticator: workloadAuthenticator, tlsConfig: serverTLS, maxBodyBytes: maxBodyBytes,
 		maxJobAttempts: uint64(maxJobAttempts), githubDiscoveryHooks: githubHooks,
 		githubWebhookSecrets: githubWebhookSecrets,

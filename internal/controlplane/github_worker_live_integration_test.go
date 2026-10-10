@@ -67,10 +67,7 @@ func TestLiveGovernedGitHubWorkerRun(t *testing.T) {
 	}
 	appDB := openLiveCollectorDatabase(t, ctx, appDSN)
 	t.Cleanup(func() { appDB.Close() })
-	store, err := postgres.New(appDB)
-	if err != nil {
-		t.Fatal(err)
-	}
+	store := creationLiveStore(t, ctx, appDB)
 	organizationID := fmt.Sprintf("github-worker-live-%d", time.Now().UnixNano())
 	t.Cleanup(func() { cleanupLiveCollectorOrganization(t, adminDB, organizationID) })
 	now := time.Now().UTC().Truncate(time.Millisecond)
@@ -328,6 +325,10 @@ func (control *recordingWorkerControl) Lease(ctx context.Context, request worker
 
 func (control *recordingWorkerControl) Heartbeat(ctx context.Context, request workerengine.HeartbeatRequest) (execution.LeaseHeartbeat, error) {
 	return control.inner.Heartbeat(ctx, request)
+}
+
+func (control *recordingWorkerControl) ResolvePolicy(ctx context.Context, grant workerengine.LeaseGrant) (execution.LeasedPolicy, error) {
+	return control.inner.ResolvePolicy(ctx, grant)
 }
 
 func (control *recordingWorkerControl) ReportFailure(ctx context.Context, report execution.JobFailureReport) (execution.JobFailureDecision, error) {

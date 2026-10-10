@@ -571,7 +571,7 @@ source in this slice. No accepted result, job issuer, decision or action
 count consumes it. Authenticated selection and server-owned accepted-result
 scope are the next trust boundary, not a consequence of registry presence.
 
-ADR 0281 narrows the existing accepted-result persistence boundary before
+Historically, ADR 0281 narrowed the accepted-result persistence boundary before
 any action-review scope reader is built. The runtime role still inserts a
 result and exact receipt atomically, but can no longer update, delete,
 truncate or trigger either table; SELECT remains for receipt replay and
@@ -580,6 +580,17 @@ denial and unchanged hybrid acceptance. Direct runtime INSERT of both
 tables and old-schema jobs still exists, so database presence alone is
 not authenticated review authority. Guarded issuance and read-time
 signature/receipt binding remain C12B2B2.
+
+ADR 0283 now supersedes those retained runtime INSERT grants. Current job
+creation/dispatch and signed acceptance use separate restricted issuer and
+receiver identities, preserving their complete serializable transactions.
+Shared app reads/lifecycle remain but direct creation and creator SET ROLE
+are denied. Pools require distinct principals, one endpoint and repeated
+role/expiry/grant validation; API startup fails without both sources.
+This is service database authority, not human action selection: specialized
+credentials, indirect metadata and historical rows remain trust boundaries.
+Current actor/policy/provenance composition remains C12B2B2B2; no action,
+report-1.7/job-1.3 or production qualification follows.
 
 ADR 0282 stages C12B2B2A as an uncalled accepted-hybrid integrity check,
 not action scope. A read-only forced-RLS snapshot rechecks job, result and

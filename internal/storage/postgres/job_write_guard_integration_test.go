@@ -26,11 +26,11 @@ func assertDormantRuntimeJobWriteGuard(t *testing.T, ctx context.Context, adminD
 		column    string
 		allowed   bool
 	}{
-		{"INSERT", "organization_id", true}, {"INSERT", "id", true},
-		{"INSERT", "asset_id", true}, {"INSERT", "state", true},
-		{"INSERT", "execution_mode", true}, {"INSERT", "requested_at", true},
-		{"INSERT", "deadline", true}, {"INSERT", "requested_by", true},
-		{"INSERT", "job_schema_version", true}, {"INSERT", "job_json", true},
+		{"INSERT", "organization_id", false}, {"INSERT", "id", false},
+		{"INSERT", "asset_id", false}, {"INSERT", "state", false},
+		{"INSERT", "execution_mode", false}, {"INSERT", "requested_at", false},
+		{"INSERT", "deadline", false}, {"INSERT", "requested_by", false},
+		{"INSERT", "job_schema_version", false}, {"INSERT", "job_json", false},
 		{"UPDATE", "state", true}, {"UPDATE", "version", true},
 		{"UPDATE", "updated_at", true}, {"UPDATE", "cancel_requested_at", true},
 		{"UPDATE", "cancel_requested_by", true},
@@ -56,7 +56,7 @@ func assertDormantRuntimeJobWriteGuard(t *testing.T, ctx context.Context, adminD
 			SELECT organization_id,'job-denied-v13',asset_id,'QUEUED',execution_mode,
 			requested_at,deadline,requested_by,'1.3.0',
 			jsonb_set(job_json,'{schema_version}','"1.3.0"'::jsonb)
-			FROM scan_jobs WHERE organization_id=$1 AND id=$2`, "23514"},
+			FROM scan_jobs WHERE organization_id=$1 AND id=$2`, "42501"},
 		{"admin job 1.3 insert", adminDB, `INSERT INTO scan_jobs(
 			organization_id,id,asset_id,state,execution_mode,requested_at,deadline,requested_by,job_schema_version,job_json)
 			SELECT organization_id,'job-denied-v13',asset_id,'QUEUED',execution_mode,

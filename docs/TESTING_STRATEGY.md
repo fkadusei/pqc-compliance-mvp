@@ -68,6 +68,14 @@ Use the [release-validation skill](../.agents/skills/pqc-release-validation/SKIL
 
 ## Planned change-aware CI acceptance
 
+ADR 0283 changes current persistence authority: run migrations, uncached
+TestPostgresCreationAuthority and full PostgreSQL regression plus affected
+race/native/non-cgo/API builds and broader Go regression. Prove table+column
+42501 denial, SET ROLE/cross-purpose/wrong-source rejection, expiry/membership
+drift before callback, rollback and intact dispatch/acceptance/retry/history.
+Verify temporary LOGIN cleanup. Live-source tests require separately provisioned
+sources and explicit authorization; a compile check is not live qualification.
+
 - Use reviewed changed-path and dependency/contract mappings, not PR labels or contributor-selected exemptions. Handle additions, deletions and renames.
 - Unknown paths, incomplete diffs or classifier failures select the full suite. CI/build/dependency/security and classifier changes also select full validation.
 - Keep a stable required aggregate gate: every selected job must succeed; failed, cancelled, missing or unexpectedly skipped selected jobs cannot pass it. Preserve branch protection.

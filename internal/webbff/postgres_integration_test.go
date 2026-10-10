@@ -40,16 +40,13 @@ func TestPostgresOIDCBFFLifecycle(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	adminDB := openDB(t, ctx, adminDSN)
-	defer adminDB.Close()
+	t.Cleanup(func() { adminDB.Close() })
 	if err := postgres.ApplyMigrations(ctx, adminDB); err != nil {
 		t.Fatal(err)
 	}
 	appDB := openDB(t, ctx, appDSN)
 	defer appDB.Close()
-	store, err := postgres.New(appDB)
-	if err != nil {
-		t.Fatal(err)
-	}
+	store := creationBFFStore(t, ctx, adminDB, appDB, appDSN)
 	organizationID := fmt.Sprintf("webbff-%d", time.Now().UnixNano())
 	defer cleanupOrganization(t, adminDB, organizationID)
 	if err := store.UpsertOrganization(ctx, postgres.Organization{ID: organizationID, Name: "Web BFF Integration"}); err != nil {
