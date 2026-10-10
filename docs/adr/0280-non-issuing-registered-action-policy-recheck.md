@@ -1,7 +1,7 @@
 # ADR 0280: Recheck registered policy content before action review
 
 Date: 2026-10-09
-Status: C12B2A non-issuing registry recheck approved by non-author static review; fresh CI on review-record follow-up pending
+Status: C12B2A non-issuing registry recheck approved by non-author static review; final CI passed and #253 merged
 
 ## Context
 
@@ -91,8 +91,9 @@ the file remains outside Git. The same continuing reviewer handled
 C1–C12B1 and did static source/diff inspection, not tests or PostgreSQL
 execution; no second human reviewer or reviewer-executed CI is claimed.
 Required PR CI passed on the reviewed head (run `37972299377`); PR fuzz
-was skipped, not passed. This documentation follow-up needs fresh final-head
-CI before merge.
+was skipped, not passed. Final-head CI run `37976202112` also passed, and
+#253 squash-merged as `0ee46e95b1d22e8e9bd3f96b4287016148853fc5`
+without an override.
 
 Seven conditions remain before any production-action adjustment:
 server-owned accepted-result/job/scope/selection/clock; authenticated

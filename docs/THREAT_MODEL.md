@@ -296,6 +296,19 @@ resolver stays uncalled by product paths and returns no action authority.
 C12B2B must close server-owned selection and clock, guarded job issuance,
 and actor-revocation checks before this record can influence decisions.
 
+ADR 0281 closes one stored-evidence tampering path: a client holding the
+runtime database role previously had tenant-scoped UPDATE/DELETE on
+accepted result and receipt rows despite no product SQL using those
+operations. The additive grant migration leaves only SELECT/INSERT;
+privilege probes and four direct SQLSTATE 42501 denials prove the app
+role cannot rewrite or remove an accepted row, including a no-op-looking
+UPDATE. This does not protect against a direct runtime-role INSERT of
+fabricated rows, the remaining old-schema job INSERT, or privileged owner
+maintenance. A server-owned action-review scope must still prove guarded
+issuer/receiver provenance and exact signed result/receipt identity before
+consuming stored data. No 1.7 issuance or production-action exemption is
+enabled by this grant reduction.
+
 ADR 0270 separates a source-only C5 packet from author or scanner answers.
 Its private output contains only pinned public file identities and generic
 questions; reviewer worksheets remain outside Git. Prior restic Stage 2

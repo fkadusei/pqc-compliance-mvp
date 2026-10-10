@@ -140,6 +140,32 @@ func TestDormantReport17JobGuardMigrationKeepsRuntimeWritesNarrow(t *testing.T) 
 	}
 }
 
+func TestAcceptedResultRuntimeGrantMigrationKeepsReceiptsNonMutable(t *testing.T) {
+	migrations, err := loadMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var body string
+	for _, migration := range migrations {
+		if migration.version == "091_accepted_result_runtime_write_restriction.sql" {
+			body = migration.body
+		}
+	}
+	for _, fragment := range []string{
+		"REVOKE ALL PRIVILEGES ON scan_results, result_receipts FROM pqcscan_app;",
+		"GRANT SELECT, INSERT ON scan_results, result_receipts TO pqcscan_app;",
+	} {
+		if !strings.Contains(body, fragment) {
+			t.Errorf("accepted-result runtime grant migration is missing %q", fragment)
+		}
+	}
+	for _, forbidden := range []string{"GRANT UPDATE", "GRANT DELETE", "GRANT ALL", "DROP CONSTRAINT", "UPDATE scan_results", "UPDATE result_receipts"} {
+		if strings.Contains(body, forbidden) {
+			t.Errorf("accepted-result runtime grant migration adds prohibited write authority through %q", forbidden)
+		}
+	}
+}
+
 func TestProviderReferenceKindMigrationFailsClosed(t *testing.T) {
 	migrations, err := loadMigrations()
 	if err != nil {

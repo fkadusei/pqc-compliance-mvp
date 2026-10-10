@@ -1,5 +1,60 @@
 # Validation Record
 
+## PQC-052B2G6C3-C12B2B1 accepted-result runtime grants — 2026-10-09
+
+Change class: additive PostgreSQL privilege migration 091 and test-only
+assertions (ADR 0281). Runtime code, rows, schemas, signatures, report
+versions and deterministic posture are unchanged. The migration replaces
+the app role's result/receipt grants with SELECT and INSERT only. This
+closes direct runtime mutation/deletion while preserving current receiver
+creation and exact receipt replay. Direct INSERT and old-schema job
+creation remain separate provenance gaps.
+
+Passed locally: migration catalog/checksum and focused grant tests;
+`make postgres-migrate`; uncached focused PostgreSQL lifecycle; the full
+`make postgres-test` suite; affected postgres/controlplane race tests;
+uncached `go test -count=1 ./...`; affected-package `go vet`; and
+`make test-governance`. The live lifecycle verifies `current_user` is
+`pqcscan_app`, effective SELECT/INSERT are allowed and UPDATE/DELETE/
+TRUNCATE/REFERENCES/TRIGGER and any column-level UPDATE/REFERENCES are
+denied on both tables. Four direct
+tenant-scoped no-op UPDATE/DELETE attempts fail SQLSTATE 42501, result
+and receipt counts remain one, and normal hybrid acceptance/exact retry
+pass. These are privilege denials, not CHECK failures or RLS zero rows.
+
+The initial Docker socket probe was sandbox-denied and did not inspect
+live grants. After local network permission, Go integration reached the
+existing PostgreSQL 17 container and passed. The migration build emitted
+a nonfatal sandbox module-stat-cache write warning; build and migration
+completed. A resumed-turn localhost denial blocked the final added
+column-privilege assertion; the focused lifecycle passed after network
+permission was restored. No blocked attempt is counted as a pass.
+No module changes or tidy result are claimed. Platform, parser
+fuzz and browser checks were omitted locally because only database grants
+and test code changed; current acceptance/dashboard paths are covered by
+the PostgreSQL regression. Required remote CI and non-author review remain
+separate delivery gates. Historical-binary grant compatibility, guarded
+job/result/receipt INSERT, authenticated scope/actor selection and
+production qualification remain open.
+
+Review-record follow-up (documentation only): the frozen continuing
+non-author static decision returned APPROVE for PR #254 code head
+`e1e1d16d05326f091d779d5149c9fca38addf9a0` against base
+`0ee46e95b1d22e8e9bd3f96b4287016148853fc5`, the exact 18-file patch.
+Restricted decision SHA-256:
+`a211e2eaf26538166b5a6231af0a5287c4b6e1e2918d7e9cb4eef7ed39b4bfde`.
+It remains outside Git; the reviewer built or ran nothing, and no second
+human reviewer is claimed. The migration SQL citation is corrected to
+physical lines 7–8 in ADR 0281; the frozen decision stays unchanged.
+Live GitHub confirms code-head CI run `38009232205` completed SUCCESS:
+test, browser and three native-parser jobs passed; PR fuzz skipped, not
+passed. Required final documentation-head CI remains separate. All six
+activation conditions remain mandatory. The follow-up selects governance
+and whitespace/diff inspection; runtime/database/fuzz/browser reruns are
+not needed locally because no executable file changes. `make test-governance`
+and `git diff --check` passed; the complete outgoing diff was inspected,
+with no restricted worksheet, local report or runtime artifact staged.
+
 ## PQC-052B2G6C3-C12B2A registered-policy recheck — 2026-10-09
 
 Change class: an uncalled, non-issuing policy-content resolver in
@@ -44,8 +99,10 @@ base-to-head C12B2A patch with no required code correction. The static-only
 restricted decision SHA-256 is
 `50e0ffd6b27bfdf327453691692aa653ade41ced706e7e2e42553afa2da4e799`;
 it remains outside Git. The same reviewer handled C1–C12B1 and executed no
-tests; no second human review is claimed. Fresh required CI on this
-review-record follow-up remains a merge gate. A registered profile is not
+tests; no second human review is claimed. Final required CI run
+`37976202112` passed on head `3262006122134ea60f6e4971f76a79de6f6a165d`,
+and #253 squash-merged as `0ee46e95b1d22e8e9bd3f96b4287016148853fc5`
+without an override. A registered profile is not
 an authenticated job selection, actual deployed build, purpose review,
 operator approval, or production qualification; all seven activation
 conditions in ADR 0280 and the separate hosted gates remain open.
