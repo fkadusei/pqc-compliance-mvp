@@ -2,6 +2,30 @@
 
 ## PQC-052B2G6C3-C12B2B2B1 creation-role separation — 2026-10-10
 
+Documentation-only review follow-up: frozen continuing non-author static
+APPROVE WITH CONDITIONS covers exact PR #256 code head
+`ad365cf2fb64aaff6c0b1fb626f075c4ad9e7e56` against
+`20106c5aba94fef33317282057e0830f8402ddfc` (47 implementation files).
+Restricted decision SHA-256:
+`f8122b633befa35499f32e06737da3a04586a8a39f2e8d1c639a554be7b375e0`.
+No required code correction; no reviewer-executed tests, migrations or DB
+operations, and no second human reviewer. ADR 0283 carries AC1–AC6; rollout/
+custody and current-actor/provenance/action gates remain mandatory and open.
+The frozen file is unchanged and stays outside Git. Exact-source annotations
+clarify the two new DSN caps (not the app DSN), ten scan_jobs column grants
+(not ten per table), and channel-coordinated tests with ticker/timeouts
+(not timer-free). No runtime, migration, grant or contract change follows.
+At live pre-follow-up inspection, code-head CI run `38025395326` had browser
+and three native-parser jobs successful; required test was still running.
+Fuzz was skipped, not passed. This is not a whole-run success; final-head
+CI remains required before merge. This documentation-only follow-up selects
+governance, whitespace and complete outgoing-diff/claim inspection; no local
+runtime/database/browser/fuzz rerun is needed for unchanged executable code.
+`make test-governance` and `git diff --check` passed. The complete nine-file
+documentation diff was inspected; numbered diagrams, runtime/code/tests,
+released migrations, modules, .env, CHAT.md, reports and reviewer files are
+unchanged/excluded. The restricted decision's digest was rechecked unchanged.
+
 Change class: behavior-affecting privilege migration 092, current creation/
 dispatch/acceptance transaction routing, fixed-role factories, startup config
 and local test support (ADR 0283). No signed schema, algorithm, dependency,

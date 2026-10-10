@@ -13,6 +13,11 @@ fallback/canary/config and migration guards; actual local 42501/grant/SET ROLE/
 cross-purpose/wrong-source/drift/expiry/rollback tests; normal PostgreSQL/API/
 dashboard regressions provide local evidence only. Role custody, indirect
 metadata, old rows, current actor/provenance/action and production remain open.
+Scoped continuing non-author static approval binds exact PR #256 code head
+`ad365cf2…` / base `20106c5…` to the restricted decision digest in ADR 0283.
+AC1–AC3 gate production rollout/custody; AC4–AC6 retain current authority,
+indirect-input and historical-provenance limits. No reviewer-executed tests
+or second human review are claimed. Final-head CI remains separate.
 
 PQC-052B2G6C3 C12B2B2A / ADR 0282 → uncalled
 `Store.CheckAcceptedHybridResult` read-only repeatable-read/forced-RLS

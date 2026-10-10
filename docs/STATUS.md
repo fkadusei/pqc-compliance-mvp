@@ -17,7 +17,12 @@ This is current-path local hardening, not production qualification or action
 authority. Trusted creator credentials, indirect app-controlled metadata, old
 rows and current human/policy selection remain open. C12B2B2B2 must bind those
 before action scope; the parent C12B2B2B stays open. No 1.7/1.3, RED discount
-or remediation enablement. Independent review and required CI are pending.
+or remediation enablement. A frozen continuing non-author static decision
+approves PR #256 code head `ad365cf2…` against `20106c5…` with conditions
+and no required code correction. ADR 0283 records AC1–AC6 and exact-source
+wording annotations; ADR 0284 qualifies the channel/timer test. No reviewer-
+executed tests or second human reviewer are claimed. Required final-head CI
+and merge remain separate gates; the restricted decision stays outside Git.
 [Current Architecture V149](CURRENT_ARCHITECTURE_V149.html) preserves V148.
 
 **Previous C12B2B2A accepted-hybrid checkpoint:** ADR 0282 adds a dormant

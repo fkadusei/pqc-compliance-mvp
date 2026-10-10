@@ -6,7 +6,10 @@ on jobs/results/receipts, including column grants. Local normal workflows and
 denials pass. New API sources are mandatory, with no app/admin fallback.
 Role credentials remain trusted; indirect metadata, historical provenance and
 current human/selected-policy authority remain B2B2B2. The parent remains open;
-no action, 1.7/1.3 or production qualification. Review/CI are separate gates.
+no action, 1.7/1.3 or production qualification. Scoped continuing non-author
+static approval covers exact PR #256 code head `ad365cf2…`, with no required
+code correction. ADR 0283 retains AC1–AC6; production rollout/custody and
+B2B2B2 authority remain open. Final-head CI/merge remain separate gates.
 [ADR 0283](docs/adr/0283-role-separated-current-creation.md).
 
 **Previous: PQC-052B2G6C3-C12B2B2A / ADR 0282.** A dormant accepted-hybrid
