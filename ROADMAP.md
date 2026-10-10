@@ -4,8 +4,9 @@
 reader rechecks one read-only tenant snapshot, both signatures, policy,
 receipt digests and historical chronology. It issues no scope or decision.
 This is the first C12B2B2 checkpoint, NOT full guarded creation: direct
-INSERT and current actor/selection remain C12B2B2B. Review and required
-CI remain separate gates; hosted report 1.7/job 1.3 stay disabled.
+INSERT and current actor/selection remain C12B2B2B. Scoped non-author static
+approval covers exact PR #255 code head `d4db2299…`; all seven activation
+conditions remain and final required CI is separate. Report 1.7/job 1.3 stay disabled.
 [ADR 0282](docs/adr/0282-non-issuing-accepted-hybrid-revalidation.md).
 
 **Previous: PQC-052B2G6C3-C12B2B1 / ADR 0281.** Migration 091 limits the

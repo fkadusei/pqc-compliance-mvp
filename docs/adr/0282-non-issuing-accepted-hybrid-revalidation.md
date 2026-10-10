@@ -1,7 +1,7 @@
 # ADR 0282: Revalidate accepted hybrid evidence without action authority
 
 Date: 2026-10-09
-Status: C12B2B2A implementation; non-author review and required CI pending
+Status: scoped non-author static approval for C12B2B2A; final required CI remains a delivery gate
 
 ## Staging and decision
 
@@ -77,3 +77,39 @@ concurrency/rollback, C4 issuance, C6 conditions, C7 rollout and C8 activation
 remain mandatory. Report 1.7/job 1.3 remain non-issuing; RED counts, suppression
 closure and remediation remain unchanged. This is locally exercised integrity
 groundwork, not full C12B2B2 completion, production qualification or authority.
+
+## Scoped review disposition
+
+The frozen non-author decision approves PR #255 code head
+`d4db2299fdc700fd1a26cf998cbbe803d3a24336` against
+`c9014437b343b313f3a6f3aeb4492a409b5dc9f4` (23 changed files), with
+no required correction. Restricted decision SHA-256:
+`b4a7ee8c70e39345a094e03e36c1ffa092a3394290de4e747a1b675cec68260b`.
+The decision remains outside Git. This is the same continuing non-author
+reviewer, not a second human reviewer; they executed static reads only,
+not tests, database, binaries or fuzz. Author execution and remote CI are
+separate evidence. Final-head required CI must pass before merge.
+
+The seven carried activation conditions are:
+
+1. AC1: separately guard job/result/receipt creation and runtime INSERT.
+2. AC2: authenticate the current actor and exact selected policy.
+3. AC3: compose verification and current authorization atomically.
+4. AC4: derive scope and compatibility/job/lease authority server-side,
+   replacing caller-supplied shape-only inputs at composition.
+5. AC5: verify deployed build and purpose, distinct operator approval,
+   immutable action receipt and replay/concurrency/rollback behavior.
+6. AC6: satisfy C4 issuance, C6 binding conditions, C7 rollout and C8 activation.
+7. AC7: conditional resource hardening before non-cooperative storage/product
+   use; the reviewer labels this non-blocking for today's dormant checkpoint.
+
+Evidence annotations (author-verified against the pinned code, not changes
+to the frozen decision): `sameCanonicalJSON` is at postgres file lines
+138–142 and read-only return at 135; its 159–163/162 citations refer to the
+lease helper. Contrary to informational F-C, the real hosted-policy test
+directly calls the checkpoint at `internal/controlplane/policy_execution_integration_test.go:231–233`.
+The fuzz run uses existing `FuzzSignedResultJSON`, not a new target. Signature
+validity is checked at signed/historical acceptance time, not current read-time
+key eligibility; the AST test is a review tripwire, not an authorization proof.
+None of these annotations activates or changes code. The approved scope
+remains dormant integrity only; C12B2B2B and the parent gate stay open.

@@ -46,6 +46,25 @@ Previous delivery verified live: #254 final CI `38015029230` passed on
 `ca078b70352daddc218f123cc02df74a6e2d4ca7` and squash merge is
 `c9014437b343b313f3a6f3aeb4492a409b5dc9f4`. Fuzz skipped, not passed.
 
+Documentation-only review follow-up: a frozen continuing non-author static
+decision approves the exact 23-file PR #255 patch at
+`d4db2299fdc700fd1a26cf998cbbe803d3a24336` against
+`c9014437b343b313f3a6f3aeb4492a409b5dc9f4`, with no required correction.
+Restricted decision SHA-256:
+`b4a7ee8c70e39345a094e03e36c1ffa092a3394290de4e747a1b675cec68260b`.
+No reviewer-executed tests or second human review are claimed. ADR 0282
+retains AC1–AC7, with conditional AC7 non-blocking for the dormant slice.
+The frozen file is untouched and outside Git; its F-C policy-test wiring
+and physical-line citations are annotated against actual pinned source,
+not adopted as facts. No new fuzz target or current-key eligibility claim.
+At the live pre-follow-up check, code-head CI `38017779434` had browser and
+three native-parser jobs successful, required test still running, and fuzz
+skipped. This is NOT a whole-run pass; final-head CI remains a separate gate.
+This follow-up selects governance, whitespace and full-diff/claim inspection;
+runtime/database/browser/fuzz reruns are omitted locally because only docs change.
+`make test-governance` and `git diff --check` passed; the exact outgoing diff
+was inspected and contains no restricted reviewer file, report or runtime artifact.
+
 ## PQC-052B2G6C3-C12B2B1 accepted-result runtime grants — 2026-10-09
 
 Change class: additive PostgreSQL privilege migration 091 and test-only

@@ -10,6 +10,9 @@ PostgreSQL twelve-row-mutation restoration, hosted policy integration
 and AST no-product-caller tripwire map to this integrity claim only.
 Direct INSERT and current creator/actor/selection authority remain
 C12B2B2B. The C12B2B2 parent and action/1.7/1.3 activation remain open.
+Hash-pinned non-author static approval covers PR #255 code head `d4db2299…`;
+the reviewer ran no tests. ADR 0282 carries AC1–AC7 and separately annotated
+source-citation/wiring corrections. Final required CI is a distinct merge gate.
 
 PQC-052B2G6C3 C12B2B1 / ADR 0281 → migration 091 replaces runtime
 result/receipt grants with SELECT/INSERT only → PostgreSQL integration

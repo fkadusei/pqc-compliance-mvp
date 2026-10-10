@@ -9,7 +9,12 @@ It has no product caller or action output. Direct job/result/receipt INSERT,
 creator/current-actor authentication and selected-policy authority are NOT
 closed; a consistent forged creator still passes integrity checking.
 **C12B2B2 remains open.** C12B2B2B must guard creation before action scope.
-Non-author review and required CI remain separate gates; no 1.7/1.3,
+A frozen continuing non-author static decision approves exact PR #255 code
+head `d4db2299…` against `c9014437…`, with no required corrections.
+No reviewer-executed tests or second human reviewer are claimed. ADR 0282
+records all seven activation conditions and pinned-code evidence annotations;
+the restricted decision stays outside Git. Final required CI remains a
+separate merge gate; no 1.7/1.3,
 RED discount, suppression override, remediation or production qualification.
 [Current Architecture V148](CURRENT_ARCHITECTURE_V148.html) is the new
 checkpoint snapshot; V147 and earlier numbered diagrams are preserved.

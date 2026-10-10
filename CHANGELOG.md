@@ -6,6 +6,9 @@
   Return only nil or a fixed error. Direct INSERT and creator/current-actor
   authentication are NOT closed; the C12B2B2 parent remains open. No action
   authority, posture discount or report-1.7/job-1.3 enablement.
+  Scoped continuing non-author static approval covers PR #255 code head
+  `d4db2299…`; ADR 0282 carries seven activation conditions. Final required
+  CI remains separate; no reviewer-executed test or production claim.
 
 - PQC-052B2G6C3 C12B2B1 / ADR 0281: migration 091 removes runtime
   UPDATE, DELETE and other unnecessary privileges from accepted results
